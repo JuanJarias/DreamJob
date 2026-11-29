@@ -13,6 +13,24 @@ class FakeAuthRepository implements AuthRepository {
   Session? get currentSession => null;
 
   @override
+  Stream<AuthState> get authStateChanges => const Stream.empty();
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  Future<void> connectGoogleAccount() async {}
+
+  @override
+  Future<Map<String, dynamic>?> fetchCandidateIfExists(String id) async {
+    if (!_usuarios.containsKey(id)) return null;
+    return obtenerUsuario(id);
+  }
+
+  @override
+  Future<void> saveRoleMetadata(String role) async {}
+
+  @override
   Future<AuthResponse> signUp({
     required String email,
     required String password,

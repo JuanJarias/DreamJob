@@ -1,7 +1,31 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Deep link that brings the user back to the app after the Google consent
+/// screen. It must also be added to the Supabase redirect allow list.
+const String googleOAuthRedirect = 'co.dreamjob.app://login-callback';
+
+/// Scopes requested to Google: basic profile plus read-only Gmail access to
+/// find verification codes (#51).
+const String googleOAuthScopes =
+    'openid email profile https://www.googleapis.com/auth/gmail.readonly';
 
 abstract class AuthRepository {
   Session? get currentSession;
+
+  Stream<AuthState> get authStateChanges;
+
+  /// Opens the Google consent screen. The session arrives later through
+  /// [authStateChanges] once the app receives the redirect.
+  Future<void> signInWithGoogle();
+
+  /// Links Google to the signed-in account so Gmail can be read without
+  /// changing the DreamJob account.
+  Future<void> connectGoogleAccount();
+
+  Future<Map<String, dynamic>?> fetchCandidateIfExists(String id);
+
+  Future<void> saveRoleMetadata(String role);
 
   Future<AuthResponse> signUp({
     required String email,
@@ -61,6 +85,57 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Session? get currentSession => _client.auth.currentSession;
+
+  @override
+  Stream<AuthState> get authStateChanges => _client.auth.onAuthStateChange;
+
+  String? get _redirect => kIsWeb ? null : googleOAuthRedirect;
+
+  static const Map<String, String> _googleQueryParams = {
+    'access_type': 'offline',
+    'prompt': 'consent',
+  };
+
+  @override
+  Future<void> signInWithGoogle() async {
+    await _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: _redirect,
+      scopes: googleOAuthScopes,
+      queryParams: _googleQueryParams,
+    );
+  }
+
+  @override
+  Future<void> connectGoogleAccount() async {
+    final identities = _client.auth.currentUser?.identities ?? const [];
+    final hasGoogle = identities.any((i) => i.provider == 'google');
+    if (hasGoogle) {
+      // Already linked: signing in again only refreshes the Google token.
+      await signInWithGoogle();
+      return;
+    }
+    await _client.auth.linkIdentity(
+      OAuthProvider.google,
+      redirectTo: _redirect,
+      scopes: googleOAuthScopes,
+      queryParams: _googleQueryParams,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>?> fetchCandidateIfExists(String id) {
+    return _client
+        .from('usuarios')
+        .select('*, usuario_tecnologias(tecnologias(*))')
+        .eq('id', id)
+        .maybeSingle();
+  }
+
+  @override
+  Future<void> saveRoleMetadata(String role) async {
+    await _client.auth.updateUser(UserAttributes(data: {'role': role}));
+  }
 
   @override
   Future<AuthResponse> signUp({
