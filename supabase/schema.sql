@@ -942,3 +942,107 @@ begin
   end if;
 end;
 $$;
+
+-- ============================================================================
+-- Post-MVP #52 and #53: AI career agent (tailored documents, form answers and
+-- auditable ATS log)
+-- ============================================================================
+
+alter table public.usuarios
+  add column if not exists hoja_vida_base text;
+
+alter table public.usuarios
+  drop constraint if exists usuarios_hoja_vida_base_longitud;
+alter table public.usuarios
+  add constraint usuarios_hoja_vida_base_longitud
+  check (hoja_vida_base is null or char_length(hoja_vida_base) <= 12000);
+
+create table if not exists public.documentos_adaptados (
+  id uuid primary key default gen_random_uuid(),
+  usuario_id uuid not null references public.usuarios(id) on delete cascade,
+  vacante_id uuid not null references public.vacantes(id) on delete cascade,
+  hoja_vida text not null,
+  carta text not null,
+  puntaje_ats_inicial integer not null check (puntaje_ats_inicial between 0 and 100),
+  puntaje_ats integer not null check (puntaje_ats between 0 and 100),
+  palabras_cubiertas text[] not null default '{}',
+  palabras_faltantes text[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists documentos_adaptados_usuario_idx
+  on public.documentos_adaptados (usuario_id, created_at desc);
+
+create table if not exists public.respuestas_frecuentes (
+  id uuid primary key default gen_random_uuid(),
+  usuario_id uuid not null references public.usuarios(id) on delete cascade,
+  pregunta text not null check (char_length(pregunta) between 3 and 300),
+  respuesta text not null check (char_length(respuesta) between 1 and 2000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.bitacora_ats (
+  id uuid primary key default gen_random_uuid(),
+  usuario_id uuid not null references public.usuarios(id) on delete cascade,
+  vacante_id uuid references public.vacantes(id) on delete set null,
+  accion text not null check (accion in (
+    'documentos_adaptados',
+    'formulario_diligenciado',
+    'respuesta_copiada',
+    'formulario_enviado'
+  )),
+  detalle jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists bitacora_ats_usuario_idx
+  on public.bitacora_ats (usuario_id, created_at desc);
+
+alter table public.documentos_adaptados enable row level security;
+alter table public.respuestas_frecuentes enable row level security;
+alter table public.bitacora_ats enable row level security;
+
+drop policy if exists "documentos_adaptados_select_propio" on public.documentos_adaptados;
+create policy "documentos_adaptados_select_propio" on public.documentos_adaptados
+  for select to authenticated using (usuario_id = auth.uid());
+
+drop policy if exists "documentos_adaptados_insert_propio" on public.documentos_adaptados;
+create policy "documentos_adaptados_insert_propio" on public.documentos_adaptados
+  for insert to authenticated with check (usuario_id = auth.uid());
+
+drop policy if exists "documentos_adaptados_delete_propio" on public.documentos_adaptados;
+create policy "documentos_adaptados_delete_propio" on public.documentos_adaptados
+  for delete to authenticated using (usuario_id = auth.uid());
+
+revoke update on public.documentos_adaptados from authenticated;
+
+drop policy if exists "respuestas_frecuentes_select_propio" on public.respuestas_frecuentes;
+create policy "respuestas_frecuentes_select_propio" on public.respuestas_frecuentes
+  for select to authenticated using (usuario_id = auth.uid());
+
+drop policy if exists "respuestas_frecuentes_insert_propio" on public.respuestas_frecuentes;
+create policy "respuestas_frecuentes_insert_propio" on public.respuestas_frecuentes
+  for insert to authenticated with check (usuario_id = auth.uid());
+
+drop policy if exists "respuestas_frecuentes_update_propio" on public.respuestas_frecuentes;
+create policy "respuestas_frecuentes_update_propio" on public.respuestas_frecuentes
+  for update to authenticated
+  using (usuario_id = auth.uid())
+  with check (usuario_id = auth.uid());
+
+drop policy if exists "respuestas_frecuentes_delete_propio" on public.respuestas_frecuentes;
+create policy "respuestas_frecuentes_delete_propio" on public.respuestas_frecuentes
+  for delete to authenticated using (usuario_id = auth.uid());
+
+-- The ATS log is append-only so it stays auditable: no one edits or deletes
+-- an entry once it is written.
+drop policy if exists "bitacora_ats_select_propio" on public.bitacora_ats;
+create policy "bitacora_ats_select_propio" on public.bitacora_ats
+  for select to authenticated using (usuario_id = auth.uid());
+
+drop policy if exists "bitacora_ats_insert_propio" on public.bitacora_ats;
+create policy "bitacora_ats_insert_propio" on public.bitacora_ats
+  for insert to authenticated with check (usuario_id = auth.uid());
+
+revoke update, delete on public.bitacora_ats from authenticated;

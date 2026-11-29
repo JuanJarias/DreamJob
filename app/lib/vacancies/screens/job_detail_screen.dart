@@ -404,6 +404,10 @@ class JobDetailScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              if (candidate != null) ...[
+                const SizedBox(height: 16),
+                _CareerAgentCard(vacancy: vacancy),
+              ],
             ],
           ),
         ),
@@ -479,6 +483,65 @@ class JobDetailScreen extends StatelessWidget {
               ),
             )
           : null,
+    );
+  }
+}
+
+class _CareerAgentCard extends StatelessWidget {
+  final Vacancy vacancy;
+
+  const _CareerAgentCard({required this.vacancy});
+
+  @override
+  Widget build(BuildContext context) {
+    return DjCard(
+      key: const Key('career_agent_card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.auto_awesome, color: DjColors.navy, size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Agente de carrera',
+                style: TextStyle(
+                  color: DjColors.ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Prepara tus documentos y el formulario de la empresa con ayuda de IA.',
+            style: TextStyle(color: DjColors.muted, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('btn_agent_tailor'),
+            onPressed: () => Navigator.pushNamed(
+              context,
+              '/agent/documents',
+              arguments: vacancy,
+            ),
+            icon: const Icon(Icons.description_outlined, size: 18),
+            label: const Text('Adaptar CV y carta'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('btn_agent_form'),
+            onPressed: () => Navigator.pushNamed(
+              context,
+              '/agent/form',
+              arguments: vacancy,
+            ),
+            icon: const Icon(Icons.assignment_outlined, size: 18),
+            label: const Text('Diligenciar formulario externo'),
+          ),
+        ],
+      ),
     );
   }
 }
