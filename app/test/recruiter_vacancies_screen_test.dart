@@ -85,6 +85,9 @@ void main() {
             '/vacancies/new': (context) => const Scaffold(
                   body: Text('Pantalla Nueva Vacante'),
                 ),
+            '/matches': (context) => const Scaffold(
+                  body: Text('Pantalla Matches Reclutador'),
+                ),
           },
           onGenerateRoute: (settings) {
             if (settings.name == '/vacancies/edit') {
@@ -92,6 +95,15 @@ void main() {
               return MaterialPageRoute(
                 builder: (context) => Scaffold(
                   body: Text('Pantalla Editar Vacante: ${arg?.titulo}'),
+                ),
+              );
+            }
+            if (settings.name == '/vacancies/applicants') {
+              final arg = settings.arguments as Vacancy?;
+              return MaterialPageRoute(
+                builder: (context) => Scaffold(
+                  appBar: AppBar(),
+                  body: Text('Pantalla Postulantes: ${arg?.titulo}'),
                 ),
               );
             }
@@ -238,5 +250,29 @@ void main() {
 
       expect(find.text('Pantalla Nueva Vacante'), findsOneWidget);
     });
+
+    testWidgets(
+      'Permite abrir revisión de postulantes y matches desde el panel',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_vacancy_applicants_vac-1')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Pantalla Postulantes: Desarrollador Flutter Senior'),
+          findsOneWidget,
+        );
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_recruiter_matches')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Pantalla Matches Reclutador'), findsOneWidget);
+      },
+    );
   });
 }

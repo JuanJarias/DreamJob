@@ -309,3 +309,469 @@ create policy "swipes_insert_propio" on public.swipes
 drop policy if exists "swipes_delete_propio" on public.swipes;
 create policy "swipes_delete_propio" on public.swipes
   for delete using (usuario_id = auth.uid());
+
+-- ============================================================================
+-- Sprint 3 (#47 y #48): Revisión de postulantes, matches y seguimiento
+-- ============================================================================
+
+create or replace function public.mi_empresa_id()
+returns uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select empresa_id
+  from public.reclutadores
+  where id = auth.uid()
+  limit 1;
+$$;
+
+revoke all on function public.mi_empresa_id() from public;
+grant execute on function public.mi_empresa_id() to authenticated;
+
+create or replace function public.usuario_postulo_a_vacante(p_vacante_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.swipes s
+    where s.vacante_id = p_vacante_id
+      and s.usuario_id = auth.uid()
+      and s.direccion = 'derecha'
+  );
+$$;
+
+revoke all on function public.usuario_postulo_a_vacante(uuid) from public;
+grant execute on function public.usuario_postulo_a_vacante(uuid) to authenticated;
+
+create or replace function public.usuario_postulo_a_empresa(p_empresa_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.swipes s
+    join public.vacantes v on v.id = s.vacante_id
+    where v.empresa_id = p_empresa_id
+      and s.usuario_id = auth.uid()
+      and s.direccion = 'derecha'
+  );
+$$;
+
+revoke all on function public.usuario_postulo_a_empresa(uuid) from public;
+grant execute on function public.usuario_postulo_a_empresa(uuid) to authenticated;
+
+create or replace function public.reclutador_puede_ver_candidato(p_usuario_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.swipes s
+    join public.vacantes v on v.id = s.vacante_id
+    join public.reclutadores r on r.empresa_id = v.empresa_id
+    where r.id = auth.uid()
+      and s.usuario_id = p_usuario_id
+      and s.direccion = 'derecha'
+  );
+$$;
+
+revoke all on function public.reclutador_puede_ver_candidato(uuid) from public;
+grant execute on function public.reclutador_puede_ver_candidato(uuid) to authenticated;
+
+create table if not exists public.matches (
+  id uuid primary key default gen_random_uuid(),
+  usuario_id uuid not null references public.usuarios(id) on delete cascade,
+  vacante_id uuid not null references public.vacantes(id) on delete cascade,
+  reclutador_id uuid not null references public.reclutadores(id) on delete cascade,
+  activo boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (usuario_id, vacante_id)
+);
+
+create table if not exists public.postulaciones (
+  id uuid primary key default gen_random_uuid(),
+  usuario_id uuid not null references public.usuarios(id) on delete cascade,
+  vacante_id uuid not null references public.vacantes(id) on delete cascade,
+  match_id uuid references public.matches(id) on delete set null,
+  revisado_por uuid references public.reclutadores(id) on delete set null,
+  estado text not null default 'en_revision'
+    check (estado in ('en_revision', 'match_confirmado', 'en_entrevista', 'cerrada')),
+  nota_estado text check (nota_estado is null or char_length(nota_estado) <= 280),
+  match_confirmado_en timestamptz,
+  en_entrevista_en timestamptz,
+  cerrada_en timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (usuario_id, vacante_id)
+);
+
+create or replace function public.usuario_tiene_match_con_reclutador(p_reclutador_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.matches m
+    join public.vacantes v on v.id = m.vacante_id
+    where m.usuario_id = auth.uid()
+      and m.activo = true
+      and (m.reclutador_id = p_reclutador_id or v.reclutador_id = p_reclutador_id)
+  );
+$$;
+
+revoke all on function public.usuario_tiene_match_con_reclutador(uuid) from public;
+grant execute on function public.usuario_tiene_match_con_reclutador(uuid) to authenticated;
+
+alter table public.matches enable row level security;
+alter table public.postulaciones enable row level security;
+
+-- Bloquear mutaciones directas fuera de RPC/triggers controlados
+revoke insert, update, delete on public.matches from authenticated;
+revoke insert, update, delete on public.postulaciones from authenticated;
+
+-- Políticas de lectura para matches y postulaciones
+drop policy if exists "matches_select_participantes" on public.matches;
+create policy "matches_select_participantes" on public.matches
+  for select to authenticated using (
+    usuario_id = auth.uid()
+    or exists (
+      select 1 from public.vacantes v
+      where v.id = vacante_id and v.empresa_id = public.mi_empresa_id()
+    )
+  );
+
+drop policy if exists "postulaciones_select_participantes" on public.postulaciones;
+create policy "postulaciones_select_participantes" on public.postulaciones
+  for select to authenticated using (
+    usuario_id = auth.uid()
+    or exists (
+      select 1 from public.vacantes v
+      where v.id = vacante_id and v.empresa_id = public.mi_empresa_id()
+    )
+  );
+
+-- Visibilidad controlada de perfiles/tecnologías de postulantes hacia reclutadores de la empresa
+drop policy if exists "usuarios_select_postulante_de_mi_empresa" on public.usuarios;
+create policy "usuarios_select_postulante_de_mi_empresa" on public.usuarios
+  for select to authenticated using (
+    public.reclutador_puede_ver_candidato(id)
+  );
+
+drop policy if exists "usuario_tecnologias_select_postulante_de_mi_empresa" on public.usuario_tecnologias;
+create policy "usuario_tecnologias_select_postulante_de_mi_empresa" on public.usuario_tecnologias
+  for select to authenticated using (
+    public.reclutador_puede_ver_candidato(usuario_id)
+  );
+
+-- Visibilidad del contacto del reclutador únicamente para candidatos con match activo
+drop policy if exists "reclutadores_select_con_match" on public.reclutadores;
+create policy "reclutadores_select_con_match" on public.reclutadores
+  for select to authenticated using (
+    public.usuario_tiene_match_con_reclutador(id)
+  );
+
+-- Conservar acceso del candidato a vacantes/empresas ya postuladas aunque se pausen o cierren
+drop policy if exists "empresas_select_con_vacante_activa" on public.empresas;
+create policy "empresas_select_con_vacante_activa" on public.empresas
+  for select to authenticated using (
+    exists (
+      select 1 from public.vacantes v
+      where v.empresa_id = empresas.id and v.estado = 'activa'
+    )
+    or public.usuario_postulo_a_empresa(empresas.id)
+  );
+
+drop policy if exists "vacantes_select_activas_o_propias" on public.vacantes;
+create policy "vacantes_select_activas_o_propias" on public.vacantes
+  for select to authenticated using (
+    estado = 'activa'
+    or empresa_id = public.mi_empresa_id()
+    or public.usuario_postulo_a_vacante(id)
+  );
+
+drop policy if exists "vacante_tecnologias_select" on public.vacante_tecnologias;
+create policy "vacante_tecnologias_select" on public.vacante_tecnologias
+  for select to authenticated using (
+    exists (
+      select 1 from public.vacantes v
+      where v.id = vacante_id
+        and (
+          v.estado = 'activa'
+          or v.empresa_id = public.mi_empresa_id()
+          or public.usuario_postulo_a_vacante(v.id)
+        )
+    )
+  );
+
+-- Sincronizar creación automática de postulación en estado 'en_revision' al dar swipe positivo
+create or replace function public.sync_postulacion_on_swipe()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.direccion = 'derecha' then
+    insert into public.postulaciones (usuario_id, vacante_id, estado, created_at, updated_at)
+    values (new.usuario_id, new.vacante_id, 'en_revision', new.created_at, new.created_at)
+    on conflict (usuario_id, vacante_id) do nothing;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_swipes_sync_postulacion on public.swipes;
+create trigger trg_swipes_sync_postulacion
+  after insert on public.swipes
+  for each row
+  execute function public.sync_postulacion_on_swipe();
+
+-- Backfill idempotente de postulaciones existentes desde Sprint 2
+insert into public.postulaciones (usuario_id, vacante_id, estado, created_at, updated_at)
+select s.usuario_id, s.vacante_id, 'en_revision', s.created_at, s.created_at
+from public.swipes s
+where s.direccion = 'derecha'
+on conflict (usuario_id, vacante_id) do nothing;
+
+-- RPC atómica para aprobar o descartar postulantes y generar match bidireccional sin duplicados
+create or replace function public.evaluar_postulante(
+  p_vacante_id uuid,
+  p_usuario_id uuid,
+  p_aprobado boolean,
+  p_nota text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_empresa_reclutador uuid;
+  v_empresa_vacante uuid;
+  v_nota_limpia text;
+  v_match_id uuid;
+  v_postulacion_id uuid;
+  v_estado_final text;
+  v_now timestamptz := now();
+begin
+  if v_uid is null then
+    raise exception 'No autenticado';
+  end if;
+
+  select empresa_id into v_empresa_reclutador
+  from public.reclutadores
+  where id = v_uid;
+
+  if v_empresa_reclutador is null then
+    raise exception 'No autorizado: solo reclutadores pueden evaluar postulantes';
+  end if;
+
+  select empresa_id into v_empresa_vacante
+  from public.vacantes
+  where id = p_vacante_id;
+
+  if v_empresa_vacante is null then
+    raise exception 'La vacante no existe';
+  end if;
+
+  if v_empresa_vacante <> v_empresa_reclutador then
+    raise exception 'No autorizado para evaluar postulantes de otra empresa';
+  end if;
+
+  if not exists (
+    select 1
+    from public.swipes s
+    where s.vacante_id = p_vacante_id
+      and s.usuario_id = p_usuario_id
+      and s.direccion = 'derecha'
+  ) then
+    raise exception 'El candidato no tiene una postulación activa en esta vacante';
+  end if;
+
+  v_nota_limpia := nullif(trim(coalesce(p_nota, '')), '');
+  if v_nota_limpia is not null and char_length(v_nota_limpia) > 280 then
+    raise exception 'La observación no puede superar los 280 caracteres';
+  end if;
+
+  if p_aprobado then
+    insert into public.matches (usuario_id, vacante_id, reclutador_id, activo, created_at)
+    values (p_usuario_id, p_vacante_id, v_uid, true, v_now)
+    on conflict (usuario_id, vacante_id) do update
+      set activo = true,
+          reclutador_id = excluded.reclutador_id
+    returning id into v_match_id;
+
+    v_estado_final := 'match_confirmado';
+
+    insert into public.postulaciones (
+      usuario_id, vacante_id, match_id, revisado_por, estado,
+      nota_estado, match_confirmado_en, created_at, updated_at
+    ) values (
+      p_usuario_id, p_vacante_id, v_match_id, v_uid, v_estado_final,
+      v_nota_limpia, v_now, v_now, v_now
+    )
+    on conflict (usuario_id, vacante_id) do update
+      set match_id = excluded.match_id,
+          revisado_por = v_uid,
+          estado = v_estado_final,
+          nota_estado = coalesce(excluded.nota_estado, public.postulaciones.nota_estado),
+          match_confirmado_en = coalesce(public.postulaciones.match_confirmado_en, v_now),
+          updated_at = v_now
+    returning id into v_postulacion_id;
+  else
+    update public.matches
+    set activo = false
+    where usuario_id = p_usuario_id and vacante_id = p_vacante_id;
+
+    v_match_id := null;
+    v_estado_final := 'cerrada';
+
+    insert into public.postulaciones (
+      usuario_id, vacante_id, match_id, revisado_por, estado,
+      nota_estado, cerrada_en, created_at, updated_at
+    ) values (
+      p_usuario_id, p_vacante_id, null, v_uid, v_estado_final,
+      v_nota_limpia, v_now, v_now, v_now
+    )
+    on conflict (usuario_id, vacante_id) do update
+      set revisado_por = v_uid,
+          estado = v_estado_final,
+          nota_estado = coalesce(excluded.nota_estado, public.postulaciones.nota_estado),
+          cerrada_en = coalesce(public.postulaciones.cerrada_en, v_now),
+          updated_at = v_now
+    returning id into v_postulacion_id;
+  end if;
+
+  return jsonb_build_object(
+    'match_id', v_match_id,
+    'postulacion_id', v_postulacion_id,
+    'estado', v_estado_final,
+    'aprobado', p_aprobado
+  );
+end;
+$$;
+
+revoke all on function public.evaluar_postulante(uuid, uuid, boolean, text) from public;
+grant execute on function public.evaluar_postulante(uuid, uuid, boolean, text) to authenticated;
+
+-- RPC atómica para actualizar etapa y nota informativa de una postulación
+create or replace function public.actualizar_estado_postulacion(
+  p_postulacion_id uuid,
+  p_estado text,
+  p_nota text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_empresa_reclutador uuid;
+  v_post public.postulaciones%rowtype;
+  v_empresa_vacante uuid;
+  v_nota_limpia text;
+  v_match_id uuid;
+  v_now timestamptz := now();
+begin
+  if v_uid is null then
+    raise exception 'No autenticado';
+  end if;
+
+  if p_estado not in ('en_revision', 'match_confirmado', 'en_entrevista', 'cerrada') then
+    raise exception 'Estado de postulación inválido';
+  end if;
+
+  v_nota_limpia := nullif(trim(coalesce(p_nota, '')), '');
+  if v_nota_limpia is not null and char_length(v_nota_limpia) > 280 then
+    raise exception 'La observación no puede superar los 280 caracteres';
+  end if;
+
+  select empresa_id into v_empresa_reclutador
+  from public.reclutadores
+  where id = v_uid;
+
+  if v_empresa_reclutador is null then
+    raise exception 'No autorizado: solo reclutadores pueden actualizar postulaciones';
+  end if;
+
+  select * into v_post
+  from public.postulaciones
+  where id = p_postulacion_id;
+
+  if v_post.id is null then
+    raise exception 'La postulación no existe';
+  end if;
+
+  select empresa_id into v_empresa_vacante
+  from public.vacantes
+  where id = v_post.vacante_id;
+
+  if v_empresa_vacante <> v_empresa_reclutador then
+    raise exception 'No autorizado para modificar postulaciones de otra empresa';
+  end if;
+
+  v_match_id := v_post.match_id;
+
+  if p_estado in ('match_confirmado', 'en_entrevista') then
+    insert into public.matches (usuario_id, vacante_id, reclutador_id, activo, created_at)
+    values (v_post.usuario_id, v_post.vacante_id, v_uid, true, v_now)
+    on conflict (usuario_id, vacante_id) do update
+      set activo = true,
+          reclutador_id = excluded.reclutador_id
+    returning id into v_match_id;
+  elsif p_estado = 'cerrada' and v_match_id is not null then
+    update public.matches set activo = false where id = v_match_id;
+  end if;
+
+  update public.postulaciones
+  set estado = p_estado,
+      nota_estado = v_nota_limpia,
+      match_id = v_match_id,
+      revisado_por = v_uid,
+      match_confirmado_en = case
+        when p_estado in ('match_confirmado', 'en_entrevista')
+          then coalesce(match_confirmado_en, v_now)
+        else match_confirmado_en
+      end,
+      en_entrevista_en = case
+        when p_estado = 'en_entrevista'
+          then coalesce(en_entrevista_en, v_now)
+        else en_entrevista_en
+      end,
+      cerrada_en = case
+        when p_estado = 'cerrada'
+          then coalesce(cerrada_en, v_now)
+        else cerrada_en
+      end,
+      updated_at = v_now
+  where id = p_postulacion_id;
+
+  return jsonb_build_object(
+    'postulacion_id', p_postulacion_id,
+    'match_id', v_match_id,
+    'estado', p_estado,
+    'nota_estado', v_nota_limpia,
+    'updated_at', v_now
+  );
+end;
+$$;
+
+revoke all on function public.actualizar_estado_postulacion(uuid, text, text) from public;
+grant execute on function public.actualizar_estado_postulacion(uuid, text, text) to authenticated;

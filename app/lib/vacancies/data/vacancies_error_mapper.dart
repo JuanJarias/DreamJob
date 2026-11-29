@@ -3,7 +3,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class VacanciesErrorMapper {
   const VacanciesErrorMapper._();
 
-  static String map(Object error) {
+  static String map(
+    Object error, {
+    String fallback = 'Ocurrió un error al procesar la vacante, intenta de nuevo',
+  }) {
     if (error is PostgrestException) {
       final msg = error.message.toLowerCase();
       if (msg.contains('salario_max') || msg.contains('salario')) {
@@ -14,6 +17,12 @@ class VacanciesErrorMapper {
       }
       if (msg.contains('seniority')) {
         return 'Selecciona un nivel de experiencia válido';
+      }
+      if (msg.contains('280 caracteres') || msg.contains('nota_estado')) {
+        return 'La observación no puede superar los 280 caracteres';
+      }
+      if (msg.contains('no autorizado')) {
+        return 'No tienes permisos para realizar esta acción';
       }
       if (msg.contains('not authenticated') || msg.contains('no autenticado')) {
         return 'Debes iniciar sesión para realizar esta acción';
@@ -29,6 +38,6 @@ class VacanciesErrorMapper {
         str.contains('conexion')) {
       return 'No hay conexión a internet. Revisa tu conexión e intenta de nuevo';
     }
-    return 'Ocurrió un error al procesar la vacante, intenta de nuevo';
+    return fallback;
   }
 }

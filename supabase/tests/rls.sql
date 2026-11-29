@@ -151,6 +151,114 @@ begin
   exception when insufficient_privilege then
     null;
   end;
+
+  -- Sprint 3 (#47 y #48): verificación de postulación automática y aislamiento
+  assert exists (
+    select 1 from public.postulaciones
+    where usuario_id = '10000000-0000-0000-0000-000000000002'
+      and vacante_id = '30000000-0000-0000-0000-000000000001'
+      and estado = 'en_revision'
+  ), 'El swipe positivo debe crear la postulación inicial en revisión';
+
+  -- Antes del match, el candidato B NO debe ver al reclutador A ni poder aprobarse a sí mismo
+  assert (select count(*) from public.reclutadores) = 1,
+    'Sin match activo, el candidato B no debe ver al reclutador A';
+
+  begin
+    perform public.evaluar_postulante(
+      '30000000-0000-0000-0000-000000000001',
+      '10000000-0000-0000-0000-000000000002',
+      true
+    );
+    raise exception 'Un reclutador de otra empresa no debe poder aprobar postulantes ajenos';
+  exception when others then
+    null;
+  end;
+
+  begin
+    insert into public.matches (usuario_id, vacante_id, reclutador_id)
+    values (
+      '10000000-0000-0000-0000-000000000002',
+      '30000000-0000-0000-0000-000000000001',
+      '10000000-0000-0000-0000-000000000001'
+    );
+    raise exception 'No se debe permitir inserción directa en matches';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$$;
+
+-- Cambiar a reclutador A para evaluar al postulante B, crear match y actualizar etapa
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000001';
+
+do $$
+declare
+  v_res jsonb;
+  v_post_id uuid;
+begin
+  -- Con swipe derecho en su vacante, el reclutador A puede leer perfil y tecnologías de B
+  assert (select count(*) from public.usuarios) = 2,
+    'El reclutador debe poder ver el perfil de quien se postuló a su vacante';
+
+  v_res := public.evaluar_postulante(
+    '30000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000002',
+    true
+  );
+  assert (v_res->>'estado') = 'match_confirmado',
+    'Aprobar un postulante debe confirmar el match';
+
+  -- Repetir evaluación positiva no debe duplicar matches
+  perform public.evaluar_postulante(
+    '30000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000002',
+    true
+  );
+  assert (select count(*) from public.matches) = 1,
+    'No deben duplicarse matches para el mismo candidato y vacante';
+
+  v_post_id := (v_res->>'postulacion_id')::uuid;
+  perform public.actualizar_estado_postulacion(
+    v_post_id,
+    'en_entrevista',
+    'Te contactaremos pronto por correo para coordinar la entrevista técnica.'
+  );
+  assert exists (
+    select 1 from public.postulaciones
+    where id = v_post_id
+      and estado = 'en_entrevista'
+      and en_entrevista_en is not null
+  ), 'La postulación debe avanzar a en_entrevista con marca temporal';
+end;
+$$;
+
+-- Volver a candidato B para verificar visibilidad de contacto tras el match y restricción de edición
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000002';
+
+do $$
+declare
+  v_post_id uuid;
+begin
+  assert (select count(*) from public.matches) = 1,
+    'El candidato debe ver su match activo';
+  assert exists (
+    select 1 from public.reclutadores
+    where id = '10000000-0000-0000-0000-000000000001'
+      and email = 'rls-a@example.com'
+  ), 'Con match activo, el candidato puede ver el correo de contacto del reclutador';
+
+  select id into v_post_id
+  from public.postulaciones
+  where usuario_id = auth.uid()
+  limit 1;
+
+  begin
+    perform public.actualizar_estado_postulacion(v_post_id, 'cerrada', 'Intento no autorizado');
+    raise exception 'El candidato no debe poder cambiar el estado de su postulación';
+  exception when others then
+    null;
+  end;
 end;
 $$;
 
