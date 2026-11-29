@@ -21,6 +21,23 @@ class VacanciesErrorMapper {
       if (msg.contains('280 caracteres') || msg.contains('nota_estado')) {
         return 'La observación no puede superar los 280 caracteres';
       }
+      if (msg.contains('500 caracteres')) {
+        return 'El texto no puede superar los 500 caracteres';
+      }
+      if (msg.contains('posteriores al momento actual')) {
+        return 'La fecha y hora de la entrevista deben ser posteriores al momento actual';
+      }
+      if (msg.contains('motivo de la cancelación') ||
+          msg.contains('motivo_cancelacion')) {
+        return 'Debes indicar el motivo de la cancelación';
+      }
+      if (msg.contains('enlace o dirección') ||
+          msg.contains('detalle_acceso')) {
+        return 'El enlace o dirección del encuentro es obligatorio';
+      }
+      if (msg.contains('match no existe') || msg.contains('no está activo')) {
+        return 'Solo puedes agendar entrevistas desde un match activo';
+      }
       if (msg.contains('no autorizado')) {
         return 'No tienes permisos para realizar esta acción';
       }
