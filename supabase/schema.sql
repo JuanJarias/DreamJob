@@ -775,3 +775,455 @@ $$;
 
 revoke all on function public.actualizar_estado_postulacion(uuid, text, text) from public;
 grant execute on function public.actualizar_estado_postulacion(uuid, text, text) to authenticated;
+
+-- ============================================================================
+-- Sprint 3 (#49 / HU-S3-03): Agenda y gestión de entrevistas (HU-05 y HU-06)
+-- ============================================================================
+
+create table if not exists public.entrevistas (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid not null references public.matches(id) on delete cascade,
+  postulacion_id uuid references public.postulaciones(id) on delete set null,
+  vacante_id uuid not null references public.vacantes(id) on delete cascade,
+  usuario_id uuid not null references public.usuarios(id) on delete cascade,
+  reclutador_id uuid not null references public.reclutadores(id) on delete cascade,
+  etapa text not null
+    check (etapa in ('Llamada inicial', 'Entrevista técnica', 'Entrevista final')),
+  fecha_hora timestamptz not null,
+  modalidad text not null check (modalidad in ('Virtual', 'Presencial')),
+  detalle_acceso text not null,
+  notas_preparacion text
+    check (notas_preparacion is null or char_length(notas_preparacion) <= 500),
+  estado text not null default 'programada'
+    check (estado in ('programada', 'realizada', 'cancelada')),
+  motivo_cancelacion text
+    check (motivo_cancelacion is null or char_length(motivo_cancelacion) <= 280),
+  nota_candidato text
+    check (nota_candidato is null or char_length(nota_candidato) <= 500),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.entrevistas enable row level security;
+
+-- Bloquear mutaciones directas fuera de las RPCs validadas
+revoke insert, update, delete on public.entrevistas from authenticated;
+
+drop policy if exists "entrevistas_select_participantes" on public.entrevistas;
+create policy "entrevistas_select_participantes" on public.entrevistas
+  for select to authenticated using (
+    usuario_id = auth.uid()
+    or exists (
+      select 1 from public.vacantes v
+      where v.id = vacante_id and v.empresa_id = public.mi_empresa_id()
+    )
+  );
+
+-- RPC para programar una entrevista desde un match activo y mover postulación a 'en_entrevista'
+create or replace function public.programar_entrevista(
+  p_match_id uuid,
+  p_etapa text,
+  p_fecha_hora timestamptz,
+  p_modalidad text,
+  p_detalle_acceso text,
+  p_notas_preparacion text default null,
+  p_postulacion_id uuid default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_empresa_reclutador uuid;
+  v_match public.matches%rowtype;
+  v_empresa_vacante uuid;
+  v_detalle_limpio text;
+  v_notas_limpias text;
+  v_postulacion_id uuid;
+  v_entrevista_id uuid;
+  v_now timestamptz := now();
+begin
+  if v_uid is null then
+    raise exception 'No autenticado';
+  end if;
+
+  select empresa_id into v_empresa_reclutador
+  from public.reclutadores
+  where id = v_uid;
+
+  if v_empresa_reclutador is null then
+    raise exception 'No autorizado: solo reclutadores pueden programar entrevistas';
+  end if;
+
+  select * into v_match
+  from public.matches
+  where id = p_match_id;
+
+  if v_match.id is null or not v_match.activo then
+    raise exception 'El match no existe o no está activo';
+  end if;
+
+  select empresa_id into v_empresa_vacante
+  from public.vacantes
+  where id = v_match.vacante_id;
+
+  if v_empresa_vacante <> v_empresa_reclutador then
+    raise exception 'No autorizado para programar entrevistas de otra empresa';
+  end if;
+
+  if p_etapa not in ('Llamada inicial', 'Entrevista técnica', 'Entrevista final') then
+    raise exception 'Etapa de entrevista inválida';
+  end if;
+
+  if p_modalidad not in ('Virtual', 'Presencial') then
+    raise exception 'Modalidad de entrevista inválida';
+  end if;
+
+  if p_fecha_hora is null or p_fecha_hora <= v_now then
+    raise exception 'La fecha y hora de la entrevista deben ser posteriores al momento actual';
+  end if;
+
+  v_detalle_limpio := nullif(trim(coalesce(p_detalle_acceso, '')), '');
+  if v_detalle_limpio is null then
+    raise exception 'El enlace o dirección del encuentro es obligatorio';
+  end if;
+
+  v_notas_limpias := nullif(trim(coalesce(p_notas_preparacion, '')), '');
+  if v_notas_limpias is not null and char_length(v_notas_limpias) > 500 then
+    raise exception 'Las notas de preparación no pueden superar los 500 caracteres';
+  end if;
+
+  v_postulacion_id := p_postulacion_id;
+  if v_postulacion_id is null then
+    select id into v_postulacion_id
+    from public.postulaciones
+    where usuario_id = v_match.usuario_id
+      and vacante_id = v_match.vacante_id
+    limit 1;
+  end if;
+
+  if v_postulacion_id is not null then
+    update public.postulaciones
+    set estado = 'en_entrevista',
+        en_entrevista_en = coalesce(en_entrevista_en, v_now),
+        revisado_por = v_uid,
+        updated_at = v_now
+    where id = v_postulacion_id;
+  else
+    insert into public.postulaciones (
+      usuario_id, vacante_id, match_id, revisado_por, estado,
+      match_confirmado_en, en_entrevista_en, created_at, updated_at
+    ) values (
+      v_match.usuario_id, v_match.vacante_id, v_match.id, v_uid, 'en_entrevista',
+      v_match.created_at, v_now, v_now, v_now
+    )
+    on conflict (usuario_id, vacante_id) do update
+      set estado = 'en_entrevista',
+          match_id = excluded.match_id,
+          revisado_por = v_uid,
+          en_entrevista_en = coalesce(public.postulaciones.en_entrevista_en, v_now),
+          updated_at = v_now
+    returning id into v_postulacion_id;
+  end if;
+
+  insert into public.entrevistas (
+    match_id, postulacion_id, vacante_id, usuario_id, reclutador_id,
+    etapa, fecha_hora, modalidad, detalle_acceso, notas_preparacion,
+    estado, created_at, updated_at
+  ) values (
+    v_match.id, v_postulacion_id, v_match.vacante_id, v_match.usuario_id, v_uid,
+    p_etapa, p_fecha_hora, p_modalidad, v_detalle_limpio, v_notas_limpias,
+    'programada', v_now, v_now
+  )
+  returning id into v_entrevista_id;
+
+  return v_entrevista_id;
+end;
+$$;
+
+revoke all on function public.programar_entrevista(uuid, text, timestamptz, text, text, text, uuid) from public;
+grant execute on function public.programar_entrevista(uuid, text, timestamptz, text, text, text, uuid) to authenticated;
+
+-- RPC para reprogramar o actualizar enlace/ubicación de una entrevista pendiente
+create or replace function public.reprogramar_entrevista(
+  p_entrevista_id uuid,
+  p_etapa text,
+  p_fecha_hora timestamptz,
+  p_modalidad text,
+  p_detalle_acceso text,
+  p_notas_preparacion text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_empresa_reclutador uuid;
+  v_ent public.entrevistas%rowtype;
+  v_empresa_vacante uuid;
+  v_detalle_limpio text;
+  v_notas_limpias text;
+  v_now timestamptz := now();
+begin
+  if v_uid is null then
+    raise exception 'No autenticado';
+  end if;
+
+  select empresa_id into v_empresa_reclutador
+  from public.reclutadores
+  where id = v_uid;
+
+  if v_empresa_reclutador is null then
+    raise exception 'No autorizado: solo reclutadores pueden reprogramar entrevistas';
+  end if;
+
+  select * into v_ent
+  from public.entrevistas
+  where id = p_entrevista_id;
+
+  if v_ent.id is null then
+    raise exception 'La entrevista no existe';
+  end if;
+
+  select empresa_id into v_empresa_vacante
+  from public.vacantes
+  where id = v_ent.vacante_id;
+
+  if v_empresa_vacante <> v_empresa_reclutador then
+    raise exception 'No autorizado para modificar entrevistas de otra empresa';
+  end if;
+
+  if v_ent.estado <> 'programada' then
+    raise exception 'Solo se pueden reprogramar entrevistas en estado programada';
+  end if;
+
+  if p_etapa not in ('Llamada inicial', 'Entrevista técnica', 'Entrevista final') then
+    raise exception 'Etapa de entrevista inválida';
+  end if;
+
+  if p_modalidad not in ('Virtual', 'Presencial') then
+    raise exception 'Modalidad de entrevista inválida';
+  end if;
+
+  if p_fecha_hora is null or p_fecha_hora <= v_now then
+    raise exception 'La fecha y hora de la entrevista deben ser posteriores al momento actual';
+  end if;
+
+  v_detalle_limpio := nullif(trim(coalesce(p_detalle_acceso, '')), '');
+  if v_detalle_limpio is null then
+    raise exception 'El enlace o dirección del encuentro es obligatorio';
+  end if;
+
+  v_notas_limpias := nullif(trim(coalesce(p_notas_preparacion, '')), '');
+  if v_notas_limpias is not null and char_length(v_notas_limpias) > 500 then
+    raise exception 'Las notas de preparación no pueden superar los 500 caracteres';
+  end if;
+
+  update public.entrevistas
+  set etapa = p_etapa,
+      fecha_hora = p_fecha_hora,
+      modalidad = p_modalidad,
+      detalle_acceso = v_detalle_limpio,
+      notas_preparacion = v_notas_limpias,
+      updated_at = v_now
+  where id = p_entrevista_id;
+
+  return p_entrevista_id;
+end;
+$$;
+
+revoke all on function public.reprogramar_entrevista(uuid, text, timestamptz, text, text, text) from public;
+grant execute on function public.reprogramar_entrevista(uuid, text, timestamptz, text, text, text) to authenticated;
+
+-- RPC para cancelar una entrevista pendiente indicando el motivo obligatorio
+create or replace function public.cancelar_entrevista(
+  p_entrevista_id uuid,
+  p_motivo text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_empresa_reclutador uuid;
+  v_ent public.entrevistas%rowtype;
+  v_empresa_vacante uuid;
+  v_motivo_limpio text;
+  v_now timestamptz := now();
+begin
+  if v_uid is null then
+    raise exception 'No autenticado';
+  end if;
+
+  select empresa_id into v_empresa_reclutador
+  from public.reclutadores
+  where id = v_uid;
+
+  if v_empresa_reclutador is null then
+    raise exception 'No autorizado: solo reclutadores pueden cancelar entrevistas';
+  end if;
+
+  select * into v_ent
+  from public.entrevistas
+  where id = p_entrevista_id;
+
+  if v_ent.id is null then
+    raise exception 'La entrevista no existe';
+  end if;
+
+  select empresa_id into v_empresa_vacante
+  from public.vacantes
+  where id = v_ent.vacante_id;
+
+  if v_empresa_vacante <> v_empresa_reclutador then
+    raise exception 'No autorizado para cancelar entrevistas de otra empresa';
+  end if;
+
+  if v_ent.estado <> 'programada' then
+    raise exception 'Solo se pueden cancelar entrevistas pendientes';
+  end if;
+
+  v_motivo_limpio := nullif(trim(coalesce(p_motivo, '')), '');
+  if v_motivo_limpio is null then
+    raise exception 'Debes indicar el motivo de la cancelación';
+  end if;
+
+  if char_length(v_motivo_limpio) > 280 then
+    raise exception 'El motivo de cancelación no puede superar los 280 caracteres';
+  end if;
+
+  update public.entrevistas
+  set estado = 'cancelada',
+      motivo_cancelacion = v_motivo_limpio,
+      updated_at = v_now
+  where id = p_entrevista_id;
+
+  return p_entrevista_id;
+end;
+$$;
+
+revoke all on function public.cancelar_entrevista(uuid, text) from public;
+grant execute on function public.cancelar_entrevista(uuid, text) to authenticated;
+
+-- RPC para que el reclutador marque una entrevista programada como realizada
+create or replace function public.marcar_entrevista_realizada(
+  p_entrevista_id uuid
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_empresa_reclutador uuid;
+  v_ent public.entrevistas%rowtype;
+  v_empresa_vacante uuid;
+  v_now timestamptz := now();
+begin
+  if v_uid is null then
+    raise exception 'No autenticado';
+  end if;
+
+  select empresa_id into v_empresa_reclutador
+  from public.reclutadores
+  where id = v_uid;
+
+  if v_empresa_reclutador is null then
+    raise exception 'No autorizado: solo reclutadores pueden marcar entrevistas como realizadas';
+  end if;
+
+  select * into v_ent
+  from public.entrevistas
+  where id = p_entrevista_id;
+
+  if v_ent.id is null then
+    raise exception 'La entrevista no existe';
+  end if;
+
+  select empresa_id into v_empresa_vacante
+  from public.vacantes
+  where id = v_ent.vacante_id;
+
+  if v_empresa_vacante <> v_empresa_reclutador then
+    raise exception 'No autorizado para modificar entrevistas de otra empresa';
+  end if;
+
+  if v_ent.estado <> 'programada' then
+    raise exception 'Solo se pueden marcar como realizadas entrevistas en estado programada';
+  end if;
+
+  update public.entrevistas
+  set estado = 'realizada',
+      updated_at = v_now
+  where id = p_entrevista_id;
+
+  return p_entrevista_id;
+end;
+$$;
+
+revoke all on function public.marcar_entrevista_realizada(uuid) from public;
+grant execute on function public.marcar_entrevista_realizada(uuid) to authenticated;
+
+-- RPC para que el candidato guarde su nota personal de balance tras una entrevista realizada
+create or replace function public.guardar_nota_entrevista_candidato(
+  p_entrevista_id uuid,
+  p_nota text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_ent public.entrevistas%rowtype;
+  v_nota_limpia text;
+  v_now timestamptz := now();
+begin
+  if v_uid is null then
+    raise exception 'No autenticado';
+  end if;
+
+  select * into v_ent
+  from public.entrevistas
+  where id = p_entrevista_id;
+
+  if v_ent.id is null then
+    raise exception 'La entrevista no existe';
+  end if;
+
+  if v_ent.usuario_id <> v_uid then
+    raise exception 'No autorizado para editar notas de otra persona';
+  end if;
+
+  if v_ent.estado <> 'realizada' then
+    raise exception 'Solo puedes guardar un balance personal cuando la entrevista haya sido realizada';
+  end if;
+
+  v_nota_limpia := nullif(trim(coalesce(p_nota, '')), '');
+  if v_nota_limpia is null then
+    raise exception 'Escribe una nota personal antes de guardar';
+  end if;
+
+  if char_length(v_nota_limpia) > 500 then
+    raise exception 'La nota personal no puede superar los 500 caracteres';
+  end if;
+
+  update public.entrevistas
+  set nota_candidato = v_nota_limpia,
+      updated_at = v_now
+  where id = p_entrevista_id;
+
+  return p_entrevista_id;
+end;
+$$;
+
+revoke all on function public.guardar_nota_entrevista_candidato(uuid, text) from public;
+grant execute on function public.guardar_nota_entrevista_candidato(uuid, text) to authenticated;
