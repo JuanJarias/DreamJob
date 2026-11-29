@@ -8,5 +8,5 @@ app/.env
 .idea/
 *.iml
 
-# Carpetas ignoradas por regla del proyecto
-applications/
+# Carpetas ignoradas en la raiz si existieran
+/applications/
