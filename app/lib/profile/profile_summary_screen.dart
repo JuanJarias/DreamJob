@@ -214,6 +214,17 @@ class ProfileSummaryScreen extends StatelessWidget {
                 onTap: () =>
                     Navigator.pushNamed(context, '/profile/deck-filters'),
               ),
+              const Divider(color: DjColors.line, height: 1),
+              _ToolTile(
+                key: const Key('tile_verification_codes'),
+                icon: Icons.mark_email_read_outlined,
+                title: 'Códigos de verificación',
+                subtitle: 'Lee los códigos OTP que llegan a tu Gmail',
+                onTap: () => Navigator.pushNamed(
+                  context,
+                  '/profile/verification-codes',
+                ),
+              ),
             ],
           ),
         ),

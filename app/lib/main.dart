@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'applications/screens/matches_screen.dart';
 import 'applications/screens/recruiter_applicants_screen.dart';
 import 'applications/state/applications_provider.dart';
+import 'auth/screens/complete_google_signup_screen.dart';
 import 'auth/screens/login_screen.dart';
 import 'auth/screens/register_candidate_screen.dart';
 import 'auth/screens/register_recruiter_screen.dart';
@@ -12,6 +13,8 @@ import 'auth/screens/splash_screen.dart';
 import 'auth/state/auth_provider.dart';
 import 'deck_filters/screens/deck_filters_screen.dart';
 import 'deck_filters/state/deck_filters_provider.dart';
+import 'gmail/screens/verification_codes_screen.dart';
+import 'gmail/state/verification_codes_provider.dart';
 import 'home/home_shell.dart';
 import 'notifications/screens/notifications_screen.dart';
 import 'notifications/state/notifications_provider.dart';
@@ -40,6 +43,7 @@ class DreamJobApp extends StatefulWidget {
   final ApplicationsProvider? applicationsProvider;
   final DeckFiltersProvider? deckFiltersProvider;
   final NotificationsProvider? notificationsProvider;
+  final VerificationCodesProvider? verificationCodesProvider;
   final String initialRoute;
 
   const DreamJobApp({
@@ -50,6 +54,7 @@ class DreamJobApp extends StatefulWidget {
     this.applicationsProvider,
     this.deckFiltersProvider,
     this.notificationsProvider,
+    this.verificationCodesProvider,
     this.initialRoute = '/splash',
   });
 
@@ -64,6 +69,7 @@ class _DreamJobAppState extends State<DreamJobApp> {
   late final ApplicationsProvider _applicationsProvider;
   late final DeckFiltersProvider _deckFiltersProvider;
   late final NotificationsProvider _notificationsProvider;
+  late final VerificationCodesProvider _verificationCodesProvider;
 
   @override
   void initState() {
@@ -77,6 +83,8 @@ class _DreamJobAppState extends State<DreamJobApp> {
         widget.deckFiltersProvider ?? DeckFiltersProvider();
     _notificationsProvider =
         widget.notificationsProvider ?? NotificationsProvider();
+    _verificationCodesProvider =
+        widget.verificationCodesProvider ?? VerificationCodesProvider();
   }
 
   @override
@@ -98,6 +106,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
     }
     if (widget.notificationsProvider == null) {
       _notificationsProvider.dispose();
+    }
+    if (widget.verificationCodesProvider == null) {
+      _verificationCodesProvider.dispose();
     }
     super.dispose();
   }
@@ -121,6 +132,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
         ChangeNotifierProvider<NotificationsProvider>.value(
           value: _notificationsProvider,
         ),
+        ChangeNotifierProvider<VerificationCodesProvider>.value(
+          value: _verificationCodesProvider,
+        ),
       ],
       child: MaterialApp(
         title: 'DreamJob',
@@ -135,12 +149,15 @@ class _DreamJobAppState extends State<DreamJobApp> {
           '/register': (context) => const RegisterRoleScreen(),
           '/register/candidato': (context) => const RegisterCandidateScreen(),
           '/register/reclutador': (context) => const RegisterRecruiterScreen(),
+          '/register/google': (context) => const CompleteGoogleSignupScreen(),
           '/home': (context) => const HomeShell(),
           '/profile': (context) => const ProfileSummaryScreen(),
           '/profile/edit': (context) => const EditProfileScreen(),
           '/profile/preferences': (context) =>
               const CandidatePreferencesScreen(),
           '/profile/deck-filters': (context) => const DeckFiltersScreen(),
+          '/profile/verification-codes': (context) =>
+              const VerificationCodesScreen(),
           '/vacancies/new': (context) => const VacancyFormScreen(),
           '/matches': (context) => const MatchesScreen(),
           '/notifications': (context) => const NotificationsScreen(),

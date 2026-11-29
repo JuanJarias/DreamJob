@@ -44,7 +44,11 @@ class _SplashScreenState extends State<SplashScreen> {
     _navigated = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final targetRoute = _auth!.isAuthenticated ? '/home' : '/login';
+      final targetRoute = _auth!.isAuthenticated
+          ? '/home'
+          : _auth!.pendingGoogleSignup != null
+              ? '/register/google'
+              : '/login';
       Navigator.pushReplacementNamed(context, targetRoute);
     });
   }
