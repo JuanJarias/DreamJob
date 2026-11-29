@@ -809,3 +809,136 @@ create policy "empresas_bloqueadas_delete_propio" on public.empresas_bloqueadas
   for delete to authenticated using (usuario_id = auth.uid());
 
 revoke update on public.empresas_bloqueadas from authenticated;
+
+-- ============================================================================
+-- Post-MVP #54: Real-time notifications
+-- ============================================================================
+
+create table if not exists public.notificaciones (
+  id uuid primary key default gen_random_uuid(),
+  usuario_id uuid not null references auth.users(id) on delete cascade,
+  tipo text not null
+    check (tipo in ('nuevo_postulante', 'match_nuevo', 'estado_postulacion', 'entrevista_agendada')),
+  titulo text not null,
+  cuerpo text not null,
+  vacante_id uuid references public.vacantes(id) on delete cascade,
+  postulacion_id uuid references public.postulaciones(id) on delete cascade,
+  leida boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notificaciones_usuario_fecha_idx
+  on public.notificaciones (usuario_id, created_at desc);
+
+alter table public.notificaciones enable row level security;
+
+drop policy if exists "notificaciones_select_propio" on public.notificaciones;
+create policy "notificaciones_select_propio" on public.notificaciones
+  for select to authenticated using (usuario_id = auth.uid());
+
+drop policy if exists "notificaciones_update_propio" on public.notificaciones;
+create policy "notificaciones_update_propio" on public.notificaciones
+  for update to authenticated
+  using (usuario_id = auth.uid())
+  with check (usuario_id = auth.uid());
+
+-- Only the triggers below create notifications; users can only mark them as read.
+revoke insert, update, delete on public.notificaciones from authenticated;
+grant update (leida) on public.notificaciones to authenticated;
+
+create or replace function public.notificar_cambio_postulacion()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_titulo_vacante text;
+  v_reclutador_id uuid;
+  v_empresa text;
+begin
+  select v.titulo, v.reclutador_id, e.nombre
+    into v_titulo_vacante, v_reclutador_id, v_empresa
+  from public.vacantes v
+  join public.empresas e on e.id = v.empresa_id
+  where v.id = new.vacante_id;
+
+  if tg_op = 'INSERT' then
+    insert into public.notificaciones (usuario_id, tipo, titulo, cuerpo, vacante_id, postulacion_id)
+    values (
+      v_reclutador_id,
+      'nuevo_postulante',
+      'Nuevo postulante',
+      'Un candidato se postuló a ' || v_titulo_vacante || '.',
+      new.vacante_id,
+      new.id
+    );
+    return new;
+  end if;
+
+  if new.estado is not distinct from old.estado then
+    return new;
+  end if;
+
+  if new.estado = 'match_confirmado' then
+    insert into public.notificaciones (usuario_id, tipo, titulo, cuerpo, vacante_id, postulacion_id)
+    values (
+      new.usuario_id,
+      'match_nuevo',
+      '¡Tienes un nuevo match!',
+      v_empresa || ' aprobó tu postulación a ' || v_titulo_vacante || '.',
+      new.vacante_id,
+      new.id
+    );
+  elsif new.estado = 'en_entrevista' then
+    insert into public.notificaciones (usuario_id, tipo, titulo, cuerpo, vacante_id, postulacion_id)
+    values (
+      new.usuario_id,
+      'entrevista_agendada',
+      'Entrevista agendada',
+      v_empresa || ' agendó una entrevista para ' || v_titulo_vacante || '.',
+      new.vacante_id,
+      new.id
+    );
+  else
+    insert into public.notificaciones (usuario_id, tipo, titulo, cuerpo, vacante_id, postulacion_id)
+    values (
+      new.usuario_id,
+      'estado_postulacion',
+      'Tu postulación cambió de estado',
+      v_titulo_vacante || ' en ' || v_empresa || ' ahora está ' ||
+        case new.estado
+          when 'cerrada' then 'cerrada'
+          else 'en revisión'
+        end || '.',
+      new.vacante_id,
+      new.id
+    );
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_postulaciones_notificar on public.postulaciones;
+create trigger trg_postulaciones_notificar
+  after insert or update of estado on public.postulaciones
+  for each row
+  execute function public.notificar_cambio_postulacion();
+
+-- Supabase Realtime streams new rows to the app. The publication only exists
+-- on Supabase, so plain PostgreSQL (CI) skips this step.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+    and not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = 'notificaciones'
+    )
+  then
+    alter publication supabase_realtime add table public.notificaciones;
+  end if;
+end;
+$$;

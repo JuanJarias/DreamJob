@@ -302,4 +302,50 @@ begin
 end;
 $$;
 
+-- Post-MVP #54: triggers create notifications and each user only reads their own
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000002';
+
+do $$
+declare
+  v_count integer;
+begin
+  assert (select count(*) from public.notificaciones where tipo = 'match_nuevo') = 1,
+    'Approving an applicant must notify the candidate about the new match';
+  assert (select count(*) from public.notificaciones where tipo = 'entrevista_agendada') = 1,
+    'Moving an application to en_entrevista must notify the candidate';
+  assert not exists (select 1 from public.notificaciones where usuario_id <> auth.uid()),
+    'A user can read notifications of another account';
+
+  update public.notificaciones set leida = true where usuario_id = auth.uid();
+  get diagnostics v_count = row_count;
+  assert v_count = 2, 'The candidate must be able to mark notifications as read';
+
+  begin
+    update public.notificaciones set titulo = 'Manipulada' where usuario_id = auth.uid();
+    raise exception 'A user can rewrite the content of a notification';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    insert into public.notificaciones (usuario_id, tipo, titulo, cuerpo)
+    values (auth.uid(), 'match_nuevo', 'Falsa', 'Falsa');
+    raise exception 'A user can forge notifications';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$$;
+
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000001';
+
+do $$
+begin
+  assert (select count(*) from public.notificaciones) = 1,
+    'The recruiter must only see their own notifications';
+  assert exists (select 1 from public.notificaciones where tipo = 'nuevo_postulante'),
+    'A new applicant must notify the recruiter that owns the vacancy';
+end;
+$$;
+
 rollback;

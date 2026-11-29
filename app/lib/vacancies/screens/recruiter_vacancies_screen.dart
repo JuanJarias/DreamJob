@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../auth/state/auth_provider.dart';
+import '../../notifications/widgets/notifications_bell.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../data/models.dart';
@@ -116,6 +117,7 @@ class _RecruiterVacanciesScreenState extends State<RecruiterVacanciesScreen> {
           ),
         ),
         actions: [
+          const NotificationsBell(),
           IconButton(
             key: const Key('btn_recruiter_matches'),
             icon: const Icon(Icons.handshake_outlined, color: DjColors.navy),

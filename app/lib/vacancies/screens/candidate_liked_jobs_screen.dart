@@ -6,6 +6,7 @@ import '../../applications/widgets/stage_badge_and_sheet.dart';
 import '../../auth/state/auth_provider.dart';
 import '../../core/date_helpers.dart';
 import '../../swipes/state/swipes_provider.dart';
+import '../../notifications/widgets/notifications_bell.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import 'job_detail_screen.dart';
@@ -149,6 +150,7 @@ class _CandidateLikedJobsScreenState extends State<CandidateLikedJobsScreen> {
           ),
         ),
         actions: [
+          const NotificationsBell(),
           if (apps != null)
             TextButton.icon(
               key: const Key('btn_candidate_matches'),
