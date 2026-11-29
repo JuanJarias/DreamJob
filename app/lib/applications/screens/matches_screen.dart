@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../auth/data/models.dart';
 import '../../auth/state/auth_provider.dart';
 import '../../core/date_helpers.dart';
+import '../../interviews/screens/interviews_screen.dart';
 import '../../theme.dart';
 import '../../vacancies/screens/job_detail_screen.dart';
 import '../../widgets/common.dart';
@@ -71,6 +72,21 @@ class _MatchesScreenState extends State<MatchesScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            key: const Key('btn_matches_interviews'),
+            icon: const Icon(
+              Icons.event_note_outlined,
+              color: DjColors.navy,
+              size: 20,
+            ),
+            tooltip: 'Agenda de entrevistas',
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const InterviewsScreen()),
+              );
+              if (mounted) await _refresh();
+            },
+          ),
           IconButton(
             key: const Key('btn_matches_refresh'),
             icon: const Icon(Icons.refresh, color: DjColors.ink, size: 20),
@@ -252,14 +268,20 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 },
           onScheduleInterview: role != UserRole.reclutador
               ? null
-              : () => handleScheduleInterviewHook(
+              : () async {
+                  final scheduled = await handleScheduleInterviewHook(
                     context,
+                    matchId: match.id,
                     candidateName: match.candidate?.nombre ?? 'Candidato',
                     candidateEmail: match.candidate?.email,
                     vacancyTitle: match.vacante?.titulo ?? 'Vacante',
                     vacanteId: match.vacanteId,
                     postulacionId: match.postulacionId,
-                  ),
+                  );
+                  if (scheduled && mounted) {
+                    await _refresh();
+                  }
+                },
         );
       },
     );

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../auth/data/models.dart';
+import '../../interviews/screens/schedule_interview_screen.dart';
+import '../../interviews/state/interviews_provider.dart';
 import '../../theme.dart';
 import '../../vacancies/data/models.dart';
 import '../../widgets/common.dart';
@@ -329,6 +331,7 @@ Future<void> showMatchCelebrationDialog(
   BuildContext context, {
   required Vacancy vacante,
   required CandidateProfile candidate,
+  String? matchId,
   String? postulacionId,
 }) async {
   final action = await showDialog<String>(
@@ -476,6 +479,7 @@ Future<void> showMatchCelebrationDialog(
   if (action == 'schedule' && context.mounted) {
     await handleScheduleInterviewHook(
       context,
+      matchId: matchId,
       candidateName: candidate.nombre,
       candidateEmail: candidate.email,
       vacancyTitle: vacante.titulo,
@@ -486,14 +490,45 @@ Future<void> showMatchCelebrationDialog(
 }
 
 /// Puente limpio hacia la historia de agenda de entrevistas (HU-S3-03 / #49).
-Future<void> handleScheduleInterviewHook(
+Future<bool> handleScheduleInterviewHook(
   BuildContext context, {
+  String? matchId,
   required String candidateName,
   String? candidateEmail,
   required String vacancyTitle,
   String? vacanteId,
   String? postulacionId,
 }) async {
+  if (matchId != null && matchId.isNotEmpty) {
+    final args = ScheduleInterviewArguments(
+      matchId: matchId,
+      postulacionId: postulacionId,
+      vacanteId: vacanteId,
+      candidateName: candidateName,
+      candidateEmail: candidateEmail,
+      vacancyTitle: vacancyTitle,
+    );
+
+    InterviewsProvider? existingProvider;
+    try {
+      existingProvider = Provider.of<InterviewsProvider>(context, listen: false);
+    } on ProviderNotFoundException {
+      existingProvider = null;
+    }
+
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => existingProvider != null
+            ? ScheduleInterviewScreen(args: args)
+            : ChangeNotifierProvider<InterviewsProvider>(
+                create: (_) => InterviewsProvider(),
+                child: ScheduleInterviewScreen(args: args),
+              ),
+      ),
+    );
+    return result == true;
+  }
+
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -556,6 +591,7 @@ Future<void> handleScheduleInterviewHook(
       ],
     ),
   );
+  return false;
 }
 
 String _initialsFromName(String name) {
