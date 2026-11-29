@@ -1,3 +1,4 @@
+import 'package:dreamjob/applications/state/applications_provider.dart';
 import 'package:dreamjob/auth/state/auth_provider.dart';
 import 'package:dreamjob/home/home_shell.dart';
 import 'package:dreamjob/main.dart';
@@ -7,6 +8,7 @@ import 'package:dreamjob/vacancies/state/vacancies_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'fakes/fake_applications_repository.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
@@ -27,11 +29,15 @@ void main() {
           swipesRepository: FakeSwipesRepository(),
           vacanciesRepository: FakeVacanciesRepository(),
         );
+        final fakeApps = ApplicationsProvider(
+          repository: FakeApplicationsRepository(),
+        );
 
         await tester.pumpWidget(
           DreamJobApp(
             authProvider: fakeAuth,
             swipesProvider: fakeSwipes,
+            applicationsProvider: fakeApps,
             initialRoute: '/home',
           ),
         );

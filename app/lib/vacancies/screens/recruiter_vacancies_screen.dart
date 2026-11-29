@@ -62,6 +62,22 @@ class _RecruiterVacanciesScreenState extends State<RecruiterVacanciesScreen> {
     }
   }
 
+  Future<void> _navigateToApplicants(Vacancy vacante) async {
+    await Navigator.of(
+      context,
+    ).pushNamed('/vacancies/applicants', arguments: vacante);
+    if (mounted) {
+      _handleRefresh();
+    }
+  }
+
+  Future<void> _navigateToMatches() async {
+    await Navigator.of(context).pushNamed('/matches');
+    if (mounted) {
+      _handleRefresh();
+    }
+  }
+
   Future<void> _cambiarEstado(Vacancy vacante, String nuevoEstado) async {
     if (vacante.estado == nuevoEstado) return;
     final success = await context.read<VacanciesProvider>().cambiarEstadoVacante(
@@ -100,6 +116,12 @@ class _RecruiterVacanciesScreenState extends State<RecruiterVacanciesScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            key: const Key('btn_recruiter_matches'),
+            icon: const Icon(Icons.handshake_outlined, color: DjColors.navy),
+            tooltip: 'Mis matches',
+            onPressed: _navigateToMatches,
+          ),
           IconButton(
             key: const Key('btn_appbar_publish_vacancy'),
             icon: const Icon(Icons.add_circle_outline, color: DjColors.navy),
@@ -281,6 +303,7 @@ class _RecruiterVacanciesScreenState extends State<RecruiterVacanciesScreen> {
           key: Key('vacancy_card_${vacante.id ?? index}'),
           vacante: vacante,
           onEdit: () => _navigateToEdit(vacante),
+          onReviewApplicants: () => _navigateToApplicants(vacante),
           onStatusChange: (nuevoEstado) => _cambiarEstado(vacante, nuevoEstado),
         );
       },
@@ -291,12 +314,14 @@ class _RecruiterVacanciesScreenState extends State<RecruiterVacanciesScreen> {
 class _VacancyCard extends StatelessWidget {
   final Vacancy vacante;
   final VoidCallback onEdit;
+  final VoidCallback onReviewApplicants;
   final ValueChanged<String> onStatusChange;
 
   const _VacancyCard({
     super.key,
     required this.vacante,
     required this.onEdit,
+    required this.onReviewApplicants,
     required this.onStatusChange,
   });
 
@@ -389,6 +414,8 @@ class _VacancyCard extends StatelessWidget {
                   onSelected: (val) {
                     if (val == 'editar') {
                       onEdit();
+                    } else if (val == 'postulantes') {
+                      onReviewApplicants();
                     } else {
                       onStatusChange(val);
                     }
@@ -487,6 +514,25 @@ class _VacancyCard extends StatelessWidget {
                     ),
                     const PopupMenuDivider(),
                     const PopupMenuItem(
+                      value: 'postulantes',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.people_outline,
+                            size: 18,
+                            color: DjColors.navy,
+                          ),
+                          SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              'Ver postulantes',
+                              style: TextStyle(color: DjColors.navy),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
                       value: 'editar',
                       child: Row(
                         children: [
@@ -496,9 +542,11 @@ class _VacancyCard extends StatelessWidget {
                             color: DjColors.blue,
                           ),
                           SizedBox(width: 10),
-                          Text(
-                            'Editar vacante',
-                            style: TextStyle(color: DjColors.blue),
+                          Flexible(
+                            child: Text(
+                              'Editar vacante',
+                              style: TextStyle(color: DjColors.blue),
+                            ),
                           ),
                         ],
                       ),
@@ -594,35 +642,52 @@ class _VacancyCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: DjColors.tint,
+                Flexible(
+                  child: InkWell(
+                    key: Key('btn_vacancy_applicants_${vacante.id}'),
+                    onTap: onReviewApplicants,
                     borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.thumb_up_alt_outlined,
-                        size: 15,
-                        color: DjColors.blue,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${vacante.candidatosInteresados} ${vacante.candidatosInteresados == 1 ? 'candidato interesado' : 'candidatos interesados'}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: DjColors.navy,
-                        ),
+                      decoration: BoxDecoration(
+                        color: DjColors.tint,
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.thumb_up_alt_outlined,
+                            size: 15,
+                            color: DjColors.blue,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              '${vacante.candidatosInteresados} ${vacante.candidatosInteresados == 1 ? 'candidato interesado' : 'candidatos interesados'}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: DjColors.navy,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: DjColors.blue,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 FilledButton.tonalIcon(
                   key: Key('btn_edit_card_${vacante.id}'),
                   onPressed: onEdit,

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'applications/screens/matches_screen.dart';
+import 'applications/screens/recruiter_applicants_screen.dart';
+import 'applications/state/applications_provider.dart';
 import 'auth/screens/login_screen.dart';
 import 'auth/screens/register_candidate_screen.dart';
 import 'auth/screens/register_recruiter_screen.dart';
@@ -30,6 +33,7 @@ class DreamJobApp extends StatefulWidget {
   final AuthProvider? authProvider;
   final VacanciesProvider? vacanciesProvider;
   final SwipesProvider? swipesProvider;
+  final ApplicationsProvider? applicationsProvider;
   final String initialRoute;
 
   const DreamJobApp({
@@ -37,6 +41,7 @@ class DreamJobApp extends StatefulWidget {
     this.authProvider,
     this.vacanciesProvider,
     this.swipesProvider,
+    this.applicationsProvider,
     this.initialRoute = '/splash',
   });
 
@@ -48,6 +53,7 @@ class _DreamJobAppState extends State<DreamJobApp> {
   late final AuthProvider _authProvider;
   late final VacanciesProvider _vacanciesProvider;
   late final SwipesProvider _swipesProvider;
+  late final ApplicationsProvider _applicationsProvider;
 
   @override
   void initState() {
@@ -55,6 +61,8 @@ class _DreamJobAppState extends State<DreamJobApp> {
     _authProvider = widget.authProvider ?? AuthProvider();
     _vacanciesProvider = widget.vacanciesProvider ?? VacanciesProvider();
     _swipesProvider = widget.swipesProvider ?? SwipesProvider();
+    _applicationsProvider =
+        widget.applicationsProvider ?? ApplicationsProvider();
   }
 
   @override
@@ -67,6 +75,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
     }
     if (widget.swipesProvider == null) {
       _swipesProvider.dispose();
+    }
+    if (widget.applicationsProvider == null) {
+      _applicationsProvider.dispose();
     }
     super.dispose();
   }
@@ -81,6 +92,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
           value: _vacanciesProvider,
         ),
         ChangeNotifierProvider<SwipesProvider>.value(value: _swipesProvider),
+        ChangeNotifierProvider<ApplicationsProvider>.value(
+          value: _applicationsProvider,
+        ),
       ],
       child: MaterialApp(
         title: 'DreamJob',
@@ -101,6 +115,7 @@ class _DreamJobAppState extends State<DreamJobApp> {
           '/profile/preferences': (context) =>
               const CandidatePreferencesScreen(),
           '/vacancies/new': (context) => const VacancyFormScreen(),
+          '/matches': (context) => const MatchesScreen(),
         },
         onGenerateRoute: (settings) {
           if (settings.name == '/vacancies/edit') {
@@ -109,6 +124,15 @@ class _DreamJobAppState extends State<DreamJobApp> {
               builder: (context) => VacancyFormScreen(vacancy: vacante),
             );
           }
+          if (settings.name == '/vacancies/applicants') {
+            final vacante = settings.arguments as Vacancy?;
+            if (vacante != null) {
+              return MaterialPageRoute(
+                builder: (context) =>
+                    RecruiterApplicantsScreen(vacancy: vacante),
+              );
+            }
+          }
           if (settings.name == '/vacancies/detail') {
             final args = settings.arguments;
             if (args is JobDetailArguments) {
@@ -116,6 +140,7 @@ class _DreamJobAppState extends State<DreamJobApp> {
                 builder: (context) => JobDetailScreen(
                   vacancy: args.vacancy,
                   showActions: args.showActions,
+                  application: args.application,
                 ),
               );
             }

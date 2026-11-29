@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../auth/data/models.dart';
 import '../auth/state/auth_provider.dart';
 import '../auth/widgets/auth_error_banner.dart';
+import '../core/date_helpers.dart';
 import '../theme.dart';
 import '../vacancies/data/salary_formatter.dart';
 import '../widgets/common.dart';
@@ -18,23 +19,6 @@ class ProfileSummaryScreen extends StatelessWidget {
       return parts.first[0].toUpperCase();
     }
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-  }
-
-  String _formatDate(DateTime date) {
-    final y = date.year.toString().padLeft(4, '0');
-    final m = date.month.toString().padLeft(2, '0');
-    final d = date.day.toString().padLeft(2, '0');
-    return '$y-$m-$d';
-  }
-
-  int _calculateAge(DateTime birthDate) {
-    final now = DateTime.now();
-    var age = now.year - birthDate.year;
-    if (now.month < birthDate.month ||
-        (now.month == birthDate.month && now.day < birthDate.day)) {
-      age--;
-    }
-    return age;
   }
 
   Widget _buildInfoRow({
@@ -76,8 +60,8 @@ class ProfileSummaryScreen extends StatelessWidget {
   }
 
   Widget _buildCandidateView(BuildContext context, CandidateProfile candidate) {
-    final age = _calculateAge(candidate.fechaNacimiento);
-    final formattedDate = _formatDate(candidate.fechaNacimiento);
+    final age = calculateAge(candidate.fechaNacimiento);
+    final formattedDate = formatIsoDate(candidate.fechaNacimiento);
     final birthDateWithAge = '$formattedDate ($age años)';
     final resumen =
         (candidate.resumenPerfil == null ||
