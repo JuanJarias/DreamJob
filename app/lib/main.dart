@@ -10,6 +10,8 @@ import 'auth/screens/register_recruiter_screen.dart';
 import 'auth/screens/register_role_screen.dart';
 import 'auth/screens/splash_screen.dart';
 import 'auth/state/auth_provider.dart';
+import 'deck_filters/screens/deck_filters_screen.dart';
+import 'deck_filters/state/deck_filters_provider.dart';
 import 'home/home_shell.dart';
 import 'profile/candidate_preferences_screen.dart';
 import 'profile/edit_profile_screen.dart';
@@ -34,6 +36,7 @@ class DreamJobApp extends StatefulWidget {
   final VacanciesProvider? vacanciesProvider;
   final SwipesProvider? swipesProvider;
   final ApplicationsProvider? applicationsProvider;
+  final DeckFiltersProvider? deckFiltersProvider;
   final String initialRoute;
 
   const DreamJobApp({
@@ -42,6 +45,7 @@ class DreamJobApp extends StatefulWidget {
     this.vacanciesProvider,
     this.swipesProvider,
     this.applicationsProvider,
+    this.deckFiltersProvider,
     this.initialRoute = '/splash',
   });
 
@@ -54,6 +58,7 @@ class _DreamJobAppState extends State<DreamJobApp> {
   late final VacanciesProvider _vacanciesProvider;
   late final SwipesProvider _swipesProvider;
   late final ApplicationsProvider _applicationsProvider;
+  late final DeckFiltersProvider _deckFiltersProvider;
 
   @override
   void initState() {
@@ -63,6 +68,8 @@ class _DreamJobAppState extends State<DreamJobApp> {
     _swipesProvider = widget.swipesProvider ?? SwipesProvider();
     _applicationsProvider =
         widget.applicationsProvider ?? ApplicationsProvider();
+    _deckFiltersProvider =
+        widget.deckFiltersProvider ?? DeckFiltersProvider();
   }
 
   @override
@@ -79,6 +86,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
     if (widget.applicationsProvider == null) {
       _applicationsProvider.dispose();
     }
+    if (widget.deckFiltersProvider == null) {
+      _deckFiltersProvider.dispose();
+    }
     super.dispose();
   }
 
@@ -94,6 +104,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
         ChangeNotifierProvider<SwipesProvider>.value(value: _swipesProvider),
         ChangeNotifierProvider<ApplicationsProvider>.value(
           value: _applicationsProvider,
+        ),
+        ChangeNotifierProvider<DeckFiltersProvider>.value(
+          value: _deckFiltersProvider,
         ),
       ],
       child: MaterialApp(
@@ -114,6 +127,7 @@ class _DreamJobAppState extends State<DreamJobApp> {
           '/profile/edit': (context) => const EditProfileScreen(),
           '/profile/preferences': (context) =>
               const CandidatePreferencesScreen(),
+          '/profile/deck-filters': (context) => const DeckFiltersScreen(),
           '/vacancies/new': (context) => const VacancyFormScreen(),
           '/matches': (context) => const MatchesScreen(),
         },

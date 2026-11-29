@@ -201,6 +201,22 @@ class ProfileSummaryScreen extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        DjCard(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Column(
+            children: [
+              _ToolTile(
+                key: const Key('tile_deck_filters'),
+                icon: Icons.filter_alt_outlined,
+                title: 'Filtros del mazo',
+                subtitle: 'Empresas bloqueadas y filtro salarial estricto',
+                onTap: () =>
+                    Navigator.pushNamed(context, '/profile/deck-filters'),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -441,6 +457,45 @@ class ProfileSummaryScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ToolTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _ToolTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        onTap: onTap,
+        leading: Icon(icon, color: DjColors.navy),
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: DjColors.ink,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(color: DjColors.muted, fontSize: 12),
+        ),
+        trailing: const Icon(Icons.chevron_right, color: DjColors.muted),
       ),
     );
   }

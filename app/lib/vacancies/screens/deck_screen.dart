@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../auth/data/models.dart';
 import '../../auth/state/auth_provider.dart';
+import '../../deck_filters/state/deck_reload.dart';
 import '../../swipes/data/models.dart';
 import '../../swipes/state/swipes_provider.dart';
 import '../../theme.dart';
@@ -36,15 +37,7 @@ class _DeckScreenState extends State<DeckScreen> {
     }
   }
 
-  Future<void> _cargarDeck() async {
-    final auth = context.read<AuthProvider>();
-    final candidate = auth.candidate;
-    if (candidate == null) return;
-    await context.read<SwipesProvider>().cargarDeckYSwipes(
-          usuarioId: candidate.id,
-          candidate: candidate,
-        );
-  }
+  Future<void> _cargarDeck() => reloadCandidateDeck(context);
 
   Future<void> _handleSwipe(Vacancy vacante, String direccion) async {
     final auth = context.read<AuthProvider>();
@@ -157,6 +150,17 @@ class _DeckScreenState extends State<DeckScreen> {
             tooltip: 'Preferencias laborales',
             onPressed: () =>
                 Navigator.pushNamed(context, '/profile/preferences'),
+          ),
+          IconButton(
+            key: const Key('btn_deck_appbar_filters'),
+            icon: const Icon(
+              Icons.filter_alt_outlined,
+              color: DjColors.ink,
+              size: 20,
+            ),
+            tooltip: 'Filtros del mazo',
+            onPressed: () =>
+                Navigator.pushNamed(context, '/profile/deck-filters'),
           ),
           IconButton(
             key: const Key('btn_deck_appbar_reload'),

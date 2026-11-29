@@ -262,4 +262,44 @@ begin
 end;
 $$;
 
+-- Post-MVP #55: each candidate only manages their own blocked companies
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000001';
+
+do $$
+declare
+  v_count integer;
+begin
+  insert into public.empresas_bloqueadas (usuario_id, empresa_id, empresa_nombre, empresa_monograma)
+  values (auth.uid(), '20000000-0000-0000-0000-000000000002', 'Empresa B', 'B');
+
+  begin
+    insert into public.empresas_bloqueadas (usuario_id, empresa_id, empresa_nombre, empresa_monograma)
+    values ('10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'Empresa A', 'A');
+    raise exception 'A candidate can block companies on behalf of another account';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  update public.usuarios set filtro_salarial_estricto = true where id = auth.uid();
+  get diagnostics v_count = row_count;
+  assert v_count = 1, 'The candidate must be able to enable the strict salary filter';
+end;
+$$;
+
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000002';
+
+do $$
+declare
+  v_count integer;
+begin
+  assert (select count(*) from public.empresas_bloqueadas) = 0,
+    'A candidate can read the blocked companies of another account';
+
+  delete from public.empresas_bloqueadas
+    where usuario_id = '10000000-0000-0000-0000-000000000001';
+  get diagnostics v_count = row_count;
+  assert v_count = 0, 'A candidate can unblock companies for another account';
+end;
+$$;
+
 rollback;
