@@ -5,6 +5,7 @@ import '../../auth/state/auth_provider.dart';
 import '../../deck_filters/state/deck_reload.dart';
 import '../../swipes/data/models.dart';
 import '../../swipes/state/swipes_provider.dart';
+import '../../notifications/widgets/notifications_bell.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../data/affinity.dart';
@@ -144,6 +145,7 @@ class _DeckScreenState extends State<DeckScreen> {
           ),
         ),
         actions: [
+          const NotificationsBell(),
           IconButton(
             key: const Key('btn_deck_appbar_prefs'),
             icon: const Icon(Icons.tune, color: DjColors.ink, size: 20),

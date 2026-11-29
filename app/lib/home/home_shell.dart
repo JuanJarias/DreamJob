@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../auth/data/models.dart';
 import '../auth/state/auth_provider.dart';
+import '../notifications/widgets/notifications_scope.dart';
 import '../profile/profile_summary_screen.dart';
 import '../theme.dart';
 import '../vacancies/screens/candidate_liked_jobs_screen.dart';
@@ -104,7 +105,10 @@ class _HomeShellState extends State<HomeShell> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: IndexedStack(index: safeIndex, children: pages),
+      body: NotificationsScope(
+        userId: (isCandidato ? auth.candidate?.id : auth.recruiter?.id) ?? '',
+        child: IndexedStack(index: safeIndex, children: pages),
+      ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: Colors.white,

@@ -72,10 +72,11 @@ void main() {
 
   group('#55 DeckFilters rules', () {
     test('Without filters every vacancy stays in the deck', () {
-      expect(
-        DeckFilters.none.apply([fullRange, lowRange, noSalary]),
-        [fullRange, lowRange, noSalary],
-      );
+      expect(DeckFilters.none.apply([fullRange, lowRange, noSalary]), [
+        fullRange,
+        lowRange,
+        noSalary,
+      ]);
     });
 
     test('Blocked companies are removed from the deck', () {
@@ -85,18 +86,17 @@ void main() {
 
     test('Strict salary keeps only verified ranges that reach the minimum', () {
       const filters = DeckFilters(strictSalary: true, minimumSalary: 4000000);
-      expect(
-        filters.apply([fullRange, lowRange, noSalary, onlyMinimum]),
-        [fullRange],
-      );
+      expect(filters.apply([fullRange, lowRange, noSalary, onlyMinimum]), [
+        fullRange,
+      ]);
     });
 
     test('Strict salary without minimum only drops unverified ranges', () {
       const filters = DeckFilters(strictSalary: true);
-      expect(
-        filters.apply([fullRange, lowRange, noSalary, onlyMinimum]),
-        [fullRange, lowRange],
-      );
+      expect(filters.apply([fullRange, lowRange, noSalary, onlyMinimum]), [
+        fullRange,
+        lowRange,
+      ]);
     });
   });
 
@@ -113,10 +113,7 @@ void main() {
         isTrue,
       );
       expect(provider.isBlocked('emp-andes'), isTrue);
-      expect(
-        provider.filtersFor(null).blockedCompanyIds,
-        {'emp-andes'},
-      );
+      expect(provider.filtersFor(null).blockedCompanyIds, {'emp-andes'});
 
       expect(
         await provider.unblockCompany(userId: 'cand-1', companyId: 'emp-andes'),
@@ -132,7 +129,10 @@ void main() {
       await provider.load('cand-1');
 
       repo.shouldThrow = true;
-      final ok = await provider.setStrictSalary(userId: 'cand-1', enabled: true);
+      final ok = await provider.setStrictSalary(
+        userId: 'cand-1',
+        enabled: true,
+      );
 
       expect(ok, isFalse);
       expect(provider.strictSalary, isFalse);
@@ -241,41 +241,43 @@ void main() {
       expect(filters.strictSalary, isTrue);
     });
 
-    testWidgets('Blocking from the job detail removes the company from the deck',
-        (tester) async {
-      await swipes.cargarDeckYSwipes(usuarioId: 'cand-1');
-      expect(swipes.deck.length, 2);
+    testWidgets(
+      'Blocking from the job detail removes the company from the deck',
+      (tester) async {
+        await swipes.cargarDeckYSwipes(usuarioId: 'cand-1');
+        expect(swipes.deck.length, 2);
 
-      await tester.pumpWidget(
-        wrap(
-          Builder(
-            builder: (context) => Scaffold(
-              body: ElevatedButton(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const JobDetailScreen(vacancy: fullRange),
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const JobDetailScreen(vacancy: fullRange),
+                    ),
                   ),
+                  child: const Text('Abrir'),
                 ),
-                child: const Text('Abrir'),
               ),
             ),
           ),
-        ),
-      );
-      await tester.tap(find.text('Abrir'));
-      await tester.pumpAndSettle();
+        );
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('btn_detail_block_company')));
-      await tester.pumpAndSettle();
-      expect(find.text('¿Bloquear a NovaTech Labs?'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('btn_detail_block_company')));
+        await tester.pumpAndSettle();
+        expect(find.text('¿Bloquear a NovaTech Labs?'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('btn_confirm_block_company')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_confirm_block_company')));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(JobDetailScreen), findsNothing);
-      expect(filters.isBlocked('emp-nova'), isTrue);
-      expect(swipes.deck.map((v) => v.id), ['vac-low']);
-    });
+        expect(find.byType(JobDetailScreen), findsNothing);
+        expect(filters.isBlocked('emp-nova'), isTrue);
+        expect(swipes.deck.map((v) => v.id), ['vac-low']);
+      },
+    );
   });
 }
