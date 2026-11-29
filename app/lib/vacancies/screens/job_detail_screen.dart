@@ -4,6 +4,7 @@ import '../../applications/data/models.dart';
 import '../../applications/widgets/stage_badge_and_sheet.dart';
 import '../../auth/state/auth_provider.dart';
 import '../../core/date_helpers.dart';
+import '../../deck_filters/state/deck_filters_provider.dart';
 import '../../swipes/data/models.dart';
 import '../../swipes/state/swipes_provider.dart';
 import '../../theme.dart';
@@ -65,9 +66,72 @@ class JobDetailScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _blockCompany(BuildContext context) async {
+    final company = vacancy.empresa;
+    final candidate = context.read<AuthProvider>().candidate;
+    final filters = context.read<DeckFiltersProvider?>();
+    if (company == null || candidate == null || filters == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('¿Bloquear a ${company.nombre}?'),
+        content: const Text(
+          'No volverás a ver vacantes de esta empresa en tu mazo. '
+          'Puedes desbloquearla cuando quieras desde Filtros del mazo.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            key: const Key('btn_confirm_block_company'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Bloquear',
+              style: TextStyle(color: DjColors.errorInk),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final ok = await filters.blockCompany(
+      userId: candidate.id,
+      company: company,
+    );
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (!ok) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(filters.error ?? 'No pudimos bloquear la empresa'),
+          backgroundColor: DjColors.errorInk,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    context.read<SwipesProvider>().excludeCompany(company.id);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Bloqueaste a ${company.nombre}'),
+        backgroundColor: DjColors.navy,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final candidate = context.watch<AuthProvider>().candidate;
+    final canBlockCompany = showActions &&
+        candidate != null &&
+        vacancy.empresa != null &&
+        context.read<DeckFiltersProvider?>() != null;
     final swipes = context.watch<SwipesProvider>();
     final affinity = calculateVacancyAffinity(
       vacante: vacancy,
@@ -94,6 +158,19 @@ class JobDetailScreen extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
+        actions: [
+          if (canBlockCompany)
+            IconButton(
+              key: const Key('btn_detail_block_company'),
+              icon: const Icon(
+                Icons.block,
+                color: DjColors.errorInk,
+                size: 20,
+              ),
+              tooltip: 'Bloquear empresa',
+              onPressed: () => _blockCompany(context),
+            ),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(

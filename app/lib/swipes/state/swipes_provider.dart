@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../auth/data/models.dart';
+import '../../deck_filters/data/models.dart';
 import '../../vacancies/data/affinity.dart';
 import '../../vacancies/data/models.dart';
 import '../../vacancies/data/vacancies_error_mapper.dart';
@@ -58,6 +59,7 @@ class SwipesProvider extends ChangeNotifier {
   Future<void> cargarDeckYSwipes({
     required String usuarioId,
     CandidateProfile? candidate,
+    DeckFilters filters = DeckFilters.none,
   }) async {
     _loading = true;
     _initialized = true;
@@ -74,9 +76,11 @@ class SwipesProvider extends ChangeNotifier {
       final swipesCandidato = results[1] as List<SwipeRecord>;
 
       final evaluadasIds = swipesCandidato.map((s) => s.vacanteId).toSet();
-      final pendientes = activas
-          .where((v) => v.id != null && !evaluadasIds.contains(v.id))
-          .toList();
+      final pendientes = filters.apply(
+        activas
+            .where((v) => v.id != null && !evaluadasIds.contains(v.id))
+            .toList(),
+      );
 
       _swipes = swipesCandidato;
       _deck = _ordenarPorAfinidad(pendientes, candidate);
@@ -86,6 +90,21 @@ class SwipesProvider extends ChangeNotifier {
       _loading = false;
       _error = VacanciesErrorMapper.map(e);
     }
+    notifyListeners();
+  }
+
+  /// Drops every pending card of a company the candidate just blocked.
+  void excludeCompany(String companyId) {
+    final filtered = _deck.where((v) => v.empresaId != companyId).toList();
+    if (_lastSkippedVacancy?.empresaId == companyId) {
+      _lastSkippedSwipe = null;
+      _lastSkippedVacancy = null;
+    }
+    if (filtered.length == _deck.length) {
+      notifyListeners();
+      return;
+    }
+    _deck = filtered;
     notifyListeners();
   }
 

@@ -775,3 +775,37 @@ $$;
 
 revoke all on function public.actualizar_estado_postulacion(uuid, text, text) from public;
 grant execute on function public.actualizar_estado_postulacion(uuid, text, text) to authenticated;
+
+-- ============================================================================
+-- Post-MVP #55: Company blocking and strict salary filter for the deck
+-- ============================================================================
+
+alter table public.usuarios
+  add column if not exists filtro_salarial_estricto boolean not null default false;
+
+-- The company name is stored as a snapshot because a candidate can no longer
+-- read a company row once it has no active vacancies left.
+create table if not exists public.empresas_bloqueadas (
+  usuario_id uuid not null references public.usuarios(id) on delete cascade,
+  empresa_id uuid not null references public.empresas(id) on delete cascade,
+  empresa_nombre text not null,
+  empresa_monograma text not null,
+  created_at timestamptz not null default now(),
+  primary key (usuario_id, empresa_id)
+);
+
+alter table public.empresas_bloqueadas enable row level security;
+
+drop policy if exists "empresas_bloqueadas_select_propio" on public.empresas_bloqueadas;
+create policy "empresas_bloqueadas_select_propio" on public.empresas_bloqueadas
+  for select to authenticated using (usuario_id = auth.uid());
+
+drop policy if exists "empresas_bloqueadas_insert_propio" on public.empresas_bloqueadas;
+create policy "empresas_bloqueadas_insert_propio" on public.empresas_bloqueadas
+  for insert to authenticated with check (usuario_id = auth.uid());
+
+drop policy if exists "empresas_bloqueadas_delete_propio" on public.empresas_bloqueadas;
+create policy "empresas_bloqueadas_delete_propio" on public.empresas_bloqueadas
+  for delete to authenticated using (usuario_id = auth.uid());
+
+revoke update on public.empresas_bloqueadas from authenticated;
