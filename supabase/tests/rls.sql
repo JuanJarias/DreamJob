@@ -348,4 +348,80 @@ begin
 end;
 $$;
 
+-- Post-MVP #52 and #53: agent documents, frequent answers and the append-only ATS log
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000002';
+
+do $$
+declare
+  v_count integer;
+  v_log_id uuid;
+begin
+  update public.usuarios set hoja_vida_base = 'Desarrollador Flutter con 2 años de experiencia'
+    where id = auth.uid();
+  get diagnostics v_count = row_count;
+  assert v_count = 1, 'The candidate must be able to save their base resume';
+
+  insert into public.documentos_adaptados (
+    usuario_id, vacante_id, hoja_vida, carta, puntaje_ats_inicial, puntaje_ats
+  ) values (
+    auth.uid(), '30000000-0000-0000-0000-000000000001', 'CV adaptado', 'Carta', 40, 85
+  );
+
+  insert into public.respuestas_frecuentes (usuario_id, pregunta, respuesta)
+  values (auth.uid(), '¿Cuál es tu expectativa salarial?', '5.000.000 COP');
+
+  insert into public.bitacora_ats (usuario_id, vacante_id, accion, detalle)
+  values (auth.uid(), '30000000-0000-0000-0000-000000000001', 'formulario_enviado', '{"respuestas": 3}')
+  returning id into v_log_id;
+
+  begin
+    update public.bitacora_ats set detalle = '{}'::jsonb where id = v_log_id;
+    raise exception 'The ATS log can be edited';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$$;
+
+do $$
+declare
+  v_count integer;
+begin
+  begin
+    delete from public.bitacora_ats where usuario_id = auth.uid();
+    raise exception 'The ATS log can be deleted';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    insert into public.bitacora_ats (usuario_id, accion)
+    values ('10000000-0000-0000-0000-000000000001', 'formulario_enviado');
+    raise exception 'A candidate can write log entries for another account';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$$;
+
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000001';
+
+do $$
+begin
+  set local role postgres;
+  assert (select count(*) from public.bitacora_ats) = 1,
+    'The ATS log entry must survive the edit and delete attempts';
+  assert (select count(*) from public.documentos_adaptados) = 1,
+    'The tailored documents must be stored';
+  set local role authenticated;
+
+  assert (select count(*) from public.documentos_adaptados) = 0,
+    'A user can read tailored documents of another account';
+  assert (select count(*) from public.respuestas_frecuentes) = 0,
+    'A user can read frequent answers of another account';
+  assert (select count(*) from public.bitacora_ats) = 0,
+    'A user can read the ATS log of another account';
+end;
+$$;
+
 rollback;

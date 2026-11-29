@@ -11,6 +11,12 @@ import 'auth/screens/register_recruiter_screen.dart';
 import 'auth/screens/register_role_screen.dart';
 import 'auth/screens/splash_screen.dart';
 import 'auth/state/auth_provider.dart';
+import 'career_agent/screens/ats_log_screen.dart';
+import 'career_agent/screens/form_autofill_screen.dart';
+import 'career_agent/screens/frequent_answers_screen.dart';
+import 'career_agent/screens/tailor_documents_screen.dart';
+import 'career_agent/state/documents_agent_provider.dart';
+import 'career_agent/state/form_agent_provider.dart';
 import 'deck_filters/screens/deck_filters_screen.dart';
 import 'deck_filters/state/deck_filters_provider.dart';
 import 'gmail/screens/verification_codes_screen.dart';
@@ -44,6 +50,8 @@ class DreamJobApp extends StatefulWidget {
   final DeckFiltersProvider? deckFiltersProvider;
   final NotificationsProvider? notificationsProvider;
   final VerificationCodesProvider? verificationCodesProvider;
+  final DocumentsAgentProvider? documentsAgentProvider;
+  final FormAgentProvider? formAgentProvider;
   final String initialRoute;
 
   const DreamJobApp({
@@ -55,6 +63,8 @@ class DreamJobApp extends StatefulWidget {
     this.deckFiltersProvider,
     this.notificationsProvider,
     this.verificationCodesProvider,
+    this.documentsAgentProvider,
+    this.formAgentProvider,
     this.initialRoute = '/splash',
   });
 
@@ -70,6 +80,8 @@ class _DreamJobAppState extends State<DreamJobApp> {
   late final DeckFiltersProvider _deckFiltersProvider;
   late final NotificationsProvider _notificationsProvider;
   late final VerificationCodesProvider _verificationCodesProvider;
+  late final DocumentsAgentProvider _documentsAgentProvider;
+  late final FormAgentProvider _formAgentProvider;
 
   @override
   void initState() {
@@ -85,6 +97,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
         widget.notificationsProvider ?? NotificationsProvider();
     _verificationCodesProvider =
         widget.verificationCodesProvider ?? VerificationCodesProvider();
+    _documentsAgentProvider =
+        widget.documentsAgentProvider ?? DocumentsAgentProvider();
+    _formAgentProvider = widget.formAgentProvider ?? FormAgentProvider();
   }
 
   @override
@@ -109,6 +124,12 @@ class _DreamJobAppState extends State<DreamJobApp> {
     }
     if (widget.verificationCodesProvider == null) {
       _verificationCodesProvider.dispose();
+    }
+    if (widget.documentsAgentProvider == null) {
+      _documentsAgentProvider.dispose();
+    }
+    if (widget.formAgentProvider == null) {
+      _formAgentProvider.dispose();
     }
     super.dispose();
   }
@@ -135,6 +156,12 @@ class _DreamJobAppState extends State<DreamJobApp> {
         ChangeNotifierProvider<VerificationCodesProvider>.value(
           value: _verificationCodesProvider,
         ),
+        ChangeNotifierProvider<DocumentsAgentProvider>.value(
+          value: _documentsAgentProvider,
+        ),
+        ChangeNotifierProvider<FormAgentProvider>.value(
+          value: _formAgentProvider,
+        ),
       ],
       child: MaterialApp(
         title: 'DreamJob',
@@ -158,6 +185,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
           '/profile/deck-filters': (context) => const DeckFiltersScreen(),
           '/profile/verification-codes': (context) =>
               const VerificationCodesScreen(),
+          '/profile/frequent-answers': (context) =>
+              const FrequentAnswersScreen(),
+          '/profile/ats-log': (context) => const AtsLogScreen(),
           '/vacancies/new': (context) => const VacancyFormScreen(),
           '/matches': (context) => const MatchesScreen(),
           '/notifications': (context) => const NotificationsScreen(),
@@ -167,6 +197,21 @@ class _DreamJobAppState extends State<DreamJobApp> {
             final vacante = settings.arguments as Vacancy?;
             return MaterialPageRoute(
               builder: (context) => VacancyFormScreen(vacancy: vacante),
+            );
+          }
+          if (settings.name == '/agent/documents') {
+            final vacante = settings.arguments as Vacancy?;
+            if (vacante != null) {
+              return MaterialPageRoute(
+                builder: (context) => TailorDocumentsScreen(vacancy: vacante),
+              );
+            }
+          }
+          if (settings.name == '/agent/form') {
+            return MaterialPageRoute(
+              builder: (context) => FormAutofillScreen(
+                vacancy: settings.arguments as Vacancy?,
+              ),
             );
           }
           if (settings.name == '/vacancies/applicants') {
