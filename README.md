@@ -42,7 +42,7 @@ En lugar de enviar hojas de vida a decenas de portales sin recibir respuesta, el
 
 ## 3. Funcionalidades
 
-Los Sprints 1 y 2 y el backlog Post-MVP están implementados. Del Sprint 3 falta el módulo Coach (`HU-S3-04`, #50).
+Los Sprints 1 y 2 y el backlog Post-MVP están implementados. Del Sprint 3 se canceló por tiempo el módulo Coach (`HU-S3-04`, #50).
 
 | Funcionalidad | Estado | Detalle |
 |---|---|---|
@@ -59,7 +59,7 @@ Los Sprints 1 y 2 y el backlog Post-MVP están implementados. Del Sprint 3 falta
 | Revisión de postulantes y match bidireccional | Implementado (Sprint 3) | El reclutador aprueba o rechaza a cada interesado; al aprobar se crea el match mutuo |
 | Seguimiento de postulaciones por estado | Implementado (Sprint 3) | Etapas de la postulación con historial y comentarios del reclutador |
 | Agenda de entrevistas | Implementado (Sprint 3) | Programar, reprogramar, cancelar y marcar entrevistas, con notas del candidato |
-| Coach de entrevistas | Pendiente (Sprint 3) | Práctica guiada STAR con puntaje y consejos (`HU-S3-04`, #50) |
+| Coach de entrevistas | Cancelado por tiempo (Sprint 3) | Práctica guiada STAR con puntaje y consejos (`HU-S3-04`, #50) |
 | Inicio de sesión con Google y códigos de Gmail | Implementado (Post-MVP) | Google OAuth y lectura de códigos de verificación con permiso de solo lectura |
 | Agente de IA para hoja de vida y carta | Implementado (Post-MVP) | Sube la hoja de vida en PDF o Word, el agente la adapta a la vacante y redacta la carta, con puntaje ATS antes y después |
 | Llenado de formularios externos y bitácora ATS | Implementado (Post-MVP) | Playwright lee y llena el formulario de la empresa sin enviarlo; cada acción queda en una bitácora inmodificable |
@@ -390,7 +390,7 @@ Con la aplicación conectada a Supabase (ver sección **7. Primeros pasos**), se
 - **Match bidireccional (#47):** en `/vacancies/applicants` el reclutador aprueba o rechaza a cada interesado; al aprobar se crea el match y ambos lo ven en `/matches`.
 - **Seguimiento de postulaciones (#48):** el candidato ve la etapa de cada postulación y los comentarios del reclutador en la pestaña **Postulaciones**.
 - **Entrevistas (#49):** el reclutador agenda, reprograma o cancela entrevistas de un match (`/interviews/schedule`) y el candidato las ve en `/interviews` y deja sus notas.
-- **Coach (#50):** pendiente.
+- **Coach (#50):** cancelado por tiempo; se puede retomar en un sprint posterior.
 - **Google y Gmail (#51):** "Continuar con Google" en el login y **Perfil > Códigos de verificación**.
 - **Agente de IA (#52):** en el detalle de una vacante, **Adaptar CV y carta**. La hoja de vida base se sube en PDF o Word o se pega como texto.
 - **Formularios externos (#53):** **Diligenciar formulario externo**, con un formulario de prueba para la demostración; bitácora en **Perfil > Bitácora ATS**.
@@ -442,7 +442,7 @@ El Product Backlog completo, el **Objetivo del Sprint 2** y el detalle de las **
 |---|---|---|
 | Sprint 1 | Autenticación para candidato y reclutador, alta de empresa, perfil, sesión persistente y RLS (`v1.0.0`) | Completado (`v1.0.0`) |
 | Sprint 2 | **Objetivo:** permitir que reclutadores publiquen vacantes y candidatos configuren preferencias y se postulen desde un mazo interactivo de swipes ([ver backlog](./docs/backlog-sprint2.md)) | Completado (`v2.0.0`) |
-| Sprint 3 (MVP) | Match bidireccional (`HU-S3-01`), seguimiento de postulaciones (`HU-S3-02`), agenda de entrevistas (`HU-S3-03`) y módulo Coach (`HU-S3-04`) | Completado salvo el Coach (`v3.0.0`) |
+| Sprint 3 (MVP) | Match bidireccional (`HU-S3-01`), seguimiento de postulaciones (`HU-S3-02`), agenda de entrevistas (`HU-S3-03`) y módulo Coach (`HU-S3-04`) | Completado (`v3.0.0`); el Coach se canceló por tiempo |
 | Backlog Post-MVP | OAuth con Google/Gmail para OTP (`HU-POST-01`), agente de IA adaptador de CV/cartas (`HU-POST-02`), llenado de formularios ATS (`HU-POST-03`), notificaciones push (`HU-POST-04`) y bloqueo de empresas (`HU-POST-05`) | Completado |
 
 ---
