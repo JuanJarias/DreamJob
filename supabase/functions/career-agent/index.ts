@@ -16,6 +16,7 @@ import {
   TAILOR_FORMAT,
   type VacancyContext,
 } from "./agent.ts";
+import { extractResumeText, MAX_RESUME_BYTES, ResumeError } from "./resume.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -206,6 +207,10 @@ async function handle(req: Request): Promise<Response> {
 
   const candidate = await loadCandidate(supabase, user.id);
 
+  if (body.action === "extract_resume") {
+    return json({ text: await readUploadedResume(body.file_base64) });
+  }
+
   if (body.action === "tailor_documents") {
     if (typeof body.vacancy_id !== "string") {
       throw new AgentError(400, "bad_request", "Falta la vacante");
@@ -273,6 +278,41 @@ async function handle(req: Request): Promise<Response> {
   }
 
   throw new AgentError(400, "bad_request", "Acción no soportada");
+}
+
+async function readUploadedResume(fileBase64: unknown): Promise<string> {
+  if (typeof fileBase64 !== "string" || !fileBase64) {
+    throw new AgentError(400, "bad_request", "Falta el archivo");
+  }
+  // base64 grows the payload by 4/3, so check the decoded size up front.
+  if (fileBase64.length * 3 / 4 > MAX_RESUME_BYTES) {
+    throw new AgentError(
+      413,
+      "file_too_large",
+      "El archivo supera los 5 MB",
+    );
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = Uint8Array.from(atob(fileBase64), (c) => c.charCodeAt(0));
+  } catch {
+    throw new AgentError(400, "bad_request", "El archivo llegó dañado");
+  }
+  try {
+    return await extractResumeText(bytes);
+  } catch (error) {
+    if (!(error instanceof ResumeError)) throw error;
+    const messages: Record<string, string> = {
+      unsupported_format: "Sube tu hoja de vida en PDF o Word (.docx)",
+      empty:
+        "No encontramos texto en el archivo. Si es un PDF escaneado, pega el texto a mano",
+    };
+    throw new AgentError(
+      422,
+      "unreadable_resume",
+      messages[error.message] ?? "No pudimos leer el archivo, intenta con otro",
+    );
+  }
 }
 
 Deno.serve(async (req) => {

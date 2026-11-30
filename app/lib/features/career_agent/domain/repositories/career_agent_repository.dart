@@ -7,6 +7,9 @@ abstract class CareerAgentRepository {
 
   Future<TailoredDocuments> tailorDocuments(String vacancyId);
 
+  /// Reads the text of a resume uploaded as PDF or Word (.docx).
+  Future<String> extractResumeText(List<int> bytes);
+
   Future<void> saveTailoredDocuments({
     required String userId,
     required String vacancyId,

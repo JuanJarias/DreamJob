@@ -44,6 +44,7 @@ import '../../features/career_agent/data/repositories/career_agent_repository_im
 import '../../features/career_agent/domain/repositories/career_agent_repository.dart';
 import '../../features/career_agent/domain/usecases/delete_frequent_answer_usecase.dart';
 import '../../features/career_agent/domain/usecases/draft_form_answers_usecase.dart';
+import '../../features/career_agent/domain/usecases/extract_resume_text_usecase.dart';
 import '../../features/career_agent/domain/usecases/get_ats_log_usecase.dart';
 import '../../features/career_agent/domain/usecases/get_base_resume_usecase.dart';
 import '../../features/career_agent/domain/usecases/get_frequent_answers_usecase.dart';
@@ -158,6 +159,7 @@ void initDependencies() {
   );
   sl.registerLazySingleton(() => DeleteFrequentAnswerUseCase(sl()));
   sl.registerLazySingleton(() => DraftFormAnswersUseCase(sl()));
+  sl.registerLazySingleton(() => ExtractResumeTextUseCase(sl()));
   sl.registerLazySingleton(() => GetAtsLogUseCase(sl()));
   sl.registerLazySingleton(() => GetBaseResumeUseCase(sl()));
   sl.registerLazySingleton(() => GetFrequentAnswersUseCase(sl()));
@@ -298,6 +300,7 @@ void initDependencies() {
     () => DocumentsAgentProvider(
       getBaseResume: sl(),
       saveBaseResume: sl(),
+      extractResumeText: sl(),
       tailorDocuments: sl(),
       saveTailoredDocuments: sl(),
       logAtsAction: sl(),

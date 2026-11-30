@@ -5,17 +5,22 @@ import '../../domain/entities/career_agent.dart';
 import '../../../../core/error/failure.dart';
 import '../../domain/usecases/get_base_resume_usecase.dart';
 import '../../domain/usecases/save_base_resume_usecase.dart';
+import '../../domain/usecases/extract_resume_text_usecase.dart';
 import '../../domain/usecases/tailor_documents_usecase.dart';
 import '../../domain/usecases/save_tailored_documents_usecase.dart';
 import '../../domain/usecases/log_ats_action_usecase.dart';
 
 const int maxBaseResumeLength = 12000;
 
+/// Matches the limit of the career-agent Edge Function.
+const int maxResumeFileBytes = 5 * 1024 * 1024;
+
 /// Tailors the base resume and a cover letter to one vacancy (#52).
 class DocumentsAgentProvider extends ChangeNotifier {
   DocumentsAgentProvider({
     required this._getBaseResume,
     required this._saveBaseResume,
+    required this._extractResumeText,
     required this._tailorDocuments,
     required this._saveTailoredDocuments,
     required this._logAtsAction,
@@ -23,6 +28,7 @@ class DocumentsAgentProvider extends ChangeNotifier {
 
   final GetBaseResumeUseCase _getBaseResume;
   final SaveBaseResumeUseCase _saveBaseResume;
+  final ExtractResumeTextUseCase _extractResumeText;
   final TailorDocumentsUseCase _tailorDocuments;
   final SaveTailoredDocumentsUseCase _saveTailoredDocuments;
   final LogAtsActionUseCase _logAtsAction;
@@ -31,6 +37,7 @@ class DocumentsAgentProvider extends ChangeNotifier {
   String? _baseResume;
   bool _loadingResume = false;
   bool _savingResume = false;
+  bool _readingFile = false;
   bool _tailoring = false;
   String? _error;
   String? _warning;
@@ -43,6 +50,7 @@ class DocumentsAgentProvider extends ChangeNotifier {
   bool get hasBaseResume => (_baseResume ?? '').trim().isNotEmpty;
   bool get loadingResume => _loadingResume;
   bool get savingResume => _savingResume;
+  bool get readingFile => _readingFile;
   bool get tailoring => _tailoring;
   String? get error => _error;
   String? get warning => _warning;
@@ -77,6 +85,33 @@ class DocumentsAgentProvider extends ChangeNotifier {
     }
     _loadingResume = false;
     notifyListeners();
+  }
+
+  /// Reads an uploaded PDF or .docx and returns its text so the candidate can
+  /// review it before saving, or null when it could not be read.
+  Future<String?> readResumeFile(List<int> bytes) async {
+    if (bytes.length > maxResumeFileBytes) {
+      _error = 'El archivo supera los 5 MB';
+      notifyListeners();
+      return null;
+    }
+    _readingFile = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final text = await _extractResumeText(bytes);
+      _readingFile = false;
+      notifyListeners();
+      return text;
+    } catch (e) {
+      _readingFile = false;
+      _error = failureMessage(
+        e,
+        fallback: 'No pudimos leer el archivo, intenta con otro',
+      );
+      notifyListeners();
+      return null;
+    }
   }
 
   Future<bool> saveBaseResume({
