@@ -6,17 +6,18 @@
 
 - **Fecha límite del sprint:** 29 de noviembre de 2026
 - **Milestone en GitHub:** `Sprint 3 — Cierre del MVP` (`#47` a `#50`)
+- **Estado de cierre (`v3.0.0`):** Completado (`#47`, `#48` y `#49`); el módulo Coach (`#50` / `HU-S3-04`: `HU-07` y `HU-08`) se canceló por tiempo y se pospone para un sprint posterior.
 
 ---
 
 ## 2. Correspondencia con Issues de GitHub
 
-| Issue GitHub | Historias detalladas | Alcance principal |
-|---|---|---|
-| **#47** `[HU-S3-01]` | `HU-01` y `HU-02` | Revisión de candidatos postulados por vacante, match bidireccional y bandeja de conexiones |
-| **#48** `[HU-S3-02]` | `HU-03` y `HU-04` | Seguimiento de postulaciones por etapa, filtros, línea temporal y notas del reclutador |
-| **#49** `[HU-S3-03]` | `HU-05` y `HU-06` | Programación y agenda de entrevistas con retroalimentación posterior |
-| **#50** `[HU-S3-04]` | `HU-07` y `HU-08` | Módulo de preparación guiada STAR e historial de sesiones con Coach |
+| Issue GitHub | Historias detalladas | Estado | Alcance principal |
+|---|---|---|---|
+| **#47** `[HU-S3-01]` | `HU-01` y `HU-02` | Completado | Revisión de candidatos postulados por vacante, match bidireccional y bandeja de conexiones |
+| **#48** `[HU-S3-02]` | `HU-03` y `HU-04` | Completado | Seguimiento de postulaciones por etapa, filtros, línea temporal y notas del reclutador |
+| **#49** `[HU-S3-03]` | `HU-05` y `HU-06` | Completado | Programación y agenda de entrevistas con retroalimentación posterior |
+| **#50** `[HU-S3-04]` | `HU-07` y `HU-08` | Cancelado por tiempo | Módulo de preparación guiada STAR e historial de sesiones con Coach (diferido a un sprint posterior) |
 
 ---
 
@@ -75,8 +76,9 @@
   3. Cuando una entrevista ya se llevó a cabo, el reclutador puede marcarla como `Realizada` y el candidato puede guardar una nota personal de balance sobre cómo le fue y qué puntos desea reforzar.
   4. Si el usuario aún no tiene entrevistas agendadas, se presenta un estado vacío comprensible en español explicando cómo se habilitan a partir de un match.
 
-### HU-07 — Práctica guiada con el Coach de entrevistas
+### HU-07 — Práctica guiada con el Coach de entrevistas *(Cancelada por tiempo)*
 - **Rol:** Candidato
+- **Estado:** Cancelada por tiempo al cierre del Sprint 3 (`#50` / `HU-S3-04`); se puede retomar en un sprint posterior.
 - **Historia:** Como candidato, quiero realizar sesiones simuladas de preparación respondiendo preguntas frecuentes de entrevista con guía basada en el método STAR, para llegar más seguro y estructurar mejor mis respuestas antes de hablar con la empresa.
 - **Criterios de aceptación:**
   1. Desde la sección Coach (o desde el detalle de una entrevista próxima), el candidato puede iniciar una sesión de práctica eligiendo el tipo de entrenamiento: entrevista conductual, técnica junior o preparación asociada a una vacante específica.
@@ -84,8 +86,9 @@
   3. Al completar las respuestas, el módulo calcula un puntaje orientativo de 1 a 10 (evaluando extensión, claridad y cobertura de los pasos STAR) y entrega consejos concretos en español sobre qué aspectos fortalecer.
   4. El candidato puede abandonar una práctica en curso en cualquier momento con confirmación previa sin guardar registros incompletos.
 
-### HU-08 — Historial de sesiones y consejos del Coach
+### HU-08 — Historial de sesiones y consejos del Coach *(Cancelada por tiempo)*
 - **Rol:** Candidato
+- **Estado:** Cancelada por tiempo al cierre del Sprint 3 (`#50` / `HU-S3-04`); se puede retomar en un sprint posterior.
 - **Historia:** Como candidato, quiero revisar el historial de mis prácticas anteriores en el Coach junto con el puntaje y los consejos recibidos en cada una, para repasar mis puntos de mejora antes de asistir a una entrevista real.
 - **Criterios de aceptación:**
   1. En la pantalla principal del Coach se lista el historial de sesiones completadas por el candidato autenticado, ordenadas de la más reciente a la más antigua.
