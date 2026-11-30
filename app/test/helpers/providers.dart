@@ -1,3 +1,8 @@
+import 'package:dreamjob/features/career_agent/data/datasources/form_automation_remote_data_source.dart';
+import 'package:dreamjob/features/career_agent/data/repositories/form_automation_repository_impl.dart';
+import 'package:dreamjob/features/career_agent/domain/usecases/fill_external_form_usecase.dart';
+import 'package:dreamjob/features/career_agent/domain/usecases/read_external_form_usecase.dart';
+import 'package:dreamjob/features/career_agent/presentation/providers/form_automation_provider.dart';
 import 'package:dreamjob/features/applications/data/datasources/applications_remote_data_source.dart';
 import 'package:dreamjob/features/applications/data/repositories/applications_repository_impl.dart';
 import 'package:dreamjob/features/applications/domain/usecases/evaluate_applicant_usecase.dart';
@@ -244,5 +249,18 @@ VacanciesProvider buildVacanciesProvider({
     createVacancy: CreateVacancyUseCase(vacancies),
     updateVacancy: UpdateVacancyUseCase(vacancies),
     changeVacancyStatus: ChangeVacancyStatusUseCase(vacancies),
+  );
+}
+
+FormAutomationProvider buildFormAutomationProvider({
+  required FormAutomationRemoteDataSource automation,
+  required CareerAgentRemoteDataSource careerAgent,
+}) {
+  final forms = FormAutomationRepositoryImpl(automation);
+  final agent = CareerAgentRepositoryImpl(careerAgent);
+  return FormAutomationProvider(
+    readExternalForm: ReadExternalFormUseCase(forms),
+    fillExternalForm: FillExternalFormUseCase(forms),
+    logAtsAction: LogAtsActionUseCase(agent),
   );
 }

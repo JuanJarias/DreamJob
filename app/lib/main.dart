@@ -17,6 +17,7 @@ import 'features/career_agent/presentation/screens/frequent_answers_screen.dart'
 import 'features/career_agent/presentation/screens/tailor_documents_screen.dart';
 import 'features/career_agent/presentation/providers/documents_agent_provider.dart';
 import 'features/career_agent/presentation/providers/form_agent_provider.dart';
+import 'features/career_agent/presentation/providers/form_automation_provider.dart';
 import 'features/deck_filters/presentation/screens/deck_filters_screen.dart';
 import 'features/deck_filters/presentation/providers/deck_filters_provider.dart';
 import 'features/gmail/presentation/screens/verification_codes_screen.dart';
@@ -233,8 +234,12 @@ class _DreamJobAppState extends State<DreamJobApp> {
           }
           if (settings.name == '/agent/form') {
             return MaterialPageRoute(
-              builder: (context) =>
-                  FormAutofillScreen(vacancy: settings.arguments as Vacancy?),
+              builder: (context) => ChangeNotifierProvider(
+                create: (_) => sl<FormAutomationProvider>(),
+                child: FormAutofillScreen(
+                  vacancy: settings.arguments as Vacancy?,
+                ),
+              ),
             );
           }
           if (settings.name == '/vacancies/applicants') {

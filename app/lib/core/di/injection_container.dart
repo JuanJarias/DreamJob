@@ -1,4 +1,10 @@
 import 'package:get_it/get_it.dart';
+import '../../features/career_agent/data/datasources/form_automation_remote_data_source.dart';
+import '../../features/career_agent/data/repositories/form_automation_repository_impl.dart';
+import '../../features/career_agent/domain/repositories/form_automation_repository.dart';
+import '../../features/career_agent/domain/usecases/fill_external_form_usecase.dart';
+import '../../features/career_agent/domain/usecases/read_external_form_usecase.dart';
+import '../../features/career_agent/presentation/providers/form_automation_provider.dart';
 import '../../features/applications/data/datasources/applications_remote_data_source.dart';
 import '../../features/applications/data/repositories/applications_repository_impl.dart';
 import '../../features/applications/domain/repositories/applications_repository.dart';
@@ -156,6 +162,16 @@ void initDependencies() {
   sl.registerLazySingleton(() => SaveTailoredDocumentsUseCase(sl()));
   sl.registerLazySingleton(() => TailorDocumentsUseCase(sl()));
 
+  // Form automation (Playwright worker)
+  sl.registerLazySingleton<FormAutomationRemoteDataSource>(
+    () => FormAutomationRemoteDataSourceImpl(),
+  );
+  sl.registerLazySingleton<FormAutomationRepository>(
+    () => FormAutomationRepositoryImpl(sl()),
+  );
+  sl.registerLazySingleton(() => ReadExternalFormUseCase(sl()));
+  sl.registerLazySingleton(() => FillExternalFormUseCase(sl()));
+
   // Deck filters
   sl.registerLazySingleton<DeckFiltersRemoteDataSource>(
     () => DeckFiltersRemoteDataSourceImpl(),
@@ -227,6 +243,13 @@ void initDependencies() {
   sl.registerLazySingleton(() => UpdateVacancyUseCase(sl()));
 
   // State holders
+  sl.registerFactory(
+    () => FormAutomationProvider(
+      readExternalForm: sl(),
+      fillExternalForm: sl(),
+      logAtsAction: sl(),
+    ),
+  );
   sl.registerFactory(
     () => ApplicationsProvider(
       getCandidateApplications: sl(),

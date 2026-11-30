@@ -154,7 +154,9 @@ class CareerAgentRemoteDataSourceImpl implements CareerAgentRemoteDataSource {
         .eq('usuario_id', userId)
         .order('updated_at', ascending: false);
     return (response as List<dynamic>)
-        .map((item) => FrequentAnswerModel.fromMap(item as Map<String, dynamic>))
+        .map(
+          (item) => FrequentAnswerModel.fromMap(item as Map<String, dynamic>),
+        )
         .toList();
   }
 
