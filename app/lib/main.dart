@@ -24,6 +24,9 @@ import 'gmail/state/verification_codes_provider.dart';
 import 'home/home_shell.dart';
 import 'notifications/screens/notifications_screen.dart';
 import 'notifications/state/notifications_provider.dart';
+import 'interviews/screens/interviews_screen.dart';
+import 'interviews/screens/schedule_interview_screen.dart';
+import 'interviews/state/interviews_provider.dart';
 import 'profile/candidate_preferences_screen.dart';
 import 'profile/edit_profile_screen.dart';
 import 'profile/profile_summary_screen.dart';
@@ -52,6 +55,7 @@ class DreamJobApp extends StatefulWidget {
   final VerificationCodesProvider? verificationCodesProvider;
   final DocumentsAgentProvider? documentsAgentProvider;
   final FormAgentProvider? formAgentProvider;
+  final InterviewsProvider? interviewsProvider;
   final String initialRoute;
 
   const DreamJobApp({
@@ -65,6 +69,7 @@ class DreamJobApp extends StatefulWidget {
     this.verificationCodesProvider,
     this.documentsAgentProvider,
     this.formAgentProvider,
+    this.interviewsProvider,
     this.initialRoute = '/splash',
   });
 
@@ -82,6 +87,7 @@ class _DreamJobAppState extends State<DreamJobApp> {
   late final VerificationCodesProvider _verificationCodesProvider;
   late final DocumentsAgentProvider _documentsAgentProvider;
   late final FormAgentProvider _formAgentProvider;
+  late final InterviewsProvider _interviewsProvider;
 
   @override
   void initState() {
@@ -100,6 +106,7 @@ class _DreamJobAppState extends State<DreamJobApp> {
     _documentsAgentProvider =
         widget.documentsAgentProvider ?? DocumentsAgentProvider();
     _formAgentProvider = widget.formAgentProvider ?? FormAgentProvider();
+    _interviewsProvider = widget.interviewsProvider ?? InterviewsProvider();
   }
 
   @override
@@ -130,6 +137,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
     }
     if (widget.formAgentProvider == null) {
       _formAgentProvider.dispose();
+    }
+    if (widget.interviewsProvider == null) {
+      _interviewsProvider.dispose();
     }
     super.dispose();
   }
@@ -162,6 +172,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
         ChangeNotifierProvider<FormAgentProvider>.value(
           value: _formAgentProvider,
         ),
+        ChangeNotifierProvider<InterviewsProvider>.value(
+          value: _interviewsProvider,
+        ),
       ],
       child: MaterialApp(
         title: 'DreamJob',
@@ -191,8 +204,17 @@ class _DreamJobAppState extends State<DreamJobApp> {
           '/vacancies/new': (context) => const VacancyFormScreen(),
           '/matches': (context) => const MatchesScreen(),
           '/notifications': (context) => const NotificationsScreen(),
+          '/interviews': (context) => const InterviewsScreen(),
         },
         onGenerateRoute: (settings) {
+          if (settings.name == '/interviews/schedule') {
+            final args = settings.arguments as ScheduleInterviewArguments?;
+            if (args != null) {
+              return MaterialPageRoute(
+                builder: (context) => ScheduleInterviewScreen(args: args),
+              );
+            }
+          }
           if (settings.name == '/vacancies/edit') {
             final vacante = settings.arguments as Vacancy?;
             return MaterialPageRoute(

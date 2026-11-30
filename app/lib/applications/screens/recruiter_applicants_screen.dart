@@ -77,6 +77,7 @@ class _RecruiterApplicantsScreenState extends State<RecruiterApplicantsScreen> {
         context,
         vacante: widget.vacancy,
         candidate: applicant.candidate,
+        matchId: result.matchId,
         postulacionId: result.postulacionId,
       );
     } else {
@@ -348,6 +349,24 @@ class _RecruiterApplicantsScreenState extends State<RecruiterApplicantsScreen> {
                     );
                   }
                 },
+          onScheduleInterview: (applicant.matchActivo &&
+                  applicant.matchId != null &&
+                  applicant.estado != ApplicationStages.cerrada)
+              ? () async {
+                  final scheduled = await handleScheduleInterviewHook(
+                    context,
+                    matchId: applicant.matchId,
+                    candidateName: applicant.candidate.nombre,
+                    candidateEmail: applicant.candidate.email,
+                    vacancyTitle: widget.vacancy.titulo,
+                    vacanteId: widget.vacancy.id,
+                    postulacionId: applicant.postulacionId,
+                  );
+                  if (scheduled && context.mounted) {
+                    await _refresh();
+                  }
+                }
+              : null,
         );
       },
     );
@@ -361,6 +380,7 @@ class _ApplicantCard extends StatelessWidget {
   final VoidCallback onApprove;
   final VoidCallback onReject;
   final VoidCallback? onUpdateStage;
+  final VoidCallback? onScheduleInterview;
 
   const _ApplicantCard({
     required this.applicant,
@@ -369,6 +389,7 @@ class _ApplicantCard extends StatelessWidget {
     required this.onApprove,
     required this.onReject,
     this.onUpdateStage,
+    this.onScheduleInterview,
   });
 
   String _initials(String name) {
@@ -591,27 +612,57 @@ class _ApplicantCard extends StatelessWidget {
                 ),
               ],
             )
-          else if (onUpdateStage != null)
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                key: Key('btn_update_stage_${c.id}'),
-                onPressed: submitting ? null : onUpdateStage,
-                icon: const Icon(Icons.edit_note_outlined, size: 18),
-                label: const Text('Actualizar etapa y observación'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: DjColors.navy,
-                  side: const BorderSide(color: DjColors.line),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(22),
+          else if (onUpdateStage != null || onScheduleInterview != null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (onUpdateStage != null)
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: Key('btn_update_stage_${c.id}'),
+                      onPressed: submitting ? null : onUpdateStage,
+                      icon: const Icon(Icons.edit_note_outlined, size: 18),
+                      label: const Text('Actualizar etapa y observación'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: DjColors.navy,
+                        side: const BorderSide(color: DjColors.line),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        textStyle: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                  textStyle: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                if (onScheduleInterview != null) ...[
+                  if (onUpdateStage != null) const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      key: Key('btn_schedule_applicant_${c.id}'),
+                      onPressed: submitting ? null : onScheduleInterview,
+                      icon: const Icon(Icons.event_available_outlined, size: 18),
+                      label: const Text('Agendar entrevista'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: DjColors.navy,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        textStyle: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                ],
+              ],
             ),
         ],
       ),

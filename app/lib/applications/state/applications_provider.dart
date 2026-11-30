@@ -249,65 +249,13 @@ class ApplicationsProvider extends ChangeNotifier {
         nota: cleanNote,
       );
 
-      final now = DateTime.now();
-      final isClosing = estado == ApplicationStages.cerrada;
-
-      final keysToUpdate = (vacanteId != null &&
-              _postulantesPorVacante.containsKey(vacanteId))
-          ? <String>[vacanteId]
-          : _postulantesPorVacante.keys.toList();
-
-      for (final key in keysToUpdate) {
-        _postulantesPorVacante[key] = _postulantesPorVacante[key]!
-            .map(
-              (item) => item.postulacionId == postulacionId
-                  ? item.copyWith(
-                      estado: estado,
-                      notaEstado: cleanNote,
-                      clearNotaEstado: cleanNote == null,
-                      matchActivo: !isClosing && item.matchId != null,
-                      updatedAt: now,
-                    )
-                  : item,
-            )
-            .toList();
-      }
-
-      if (isClosing) {
-        _matchesActivos = _matchesActivos
-            .where((m) => m.postulacionId != postulacionId)
-            .toList();
-      } else {
-        _matchesActivos = _matchesActivos
-            .map(
-              (m) => m.postulacionId == postulacionId
-                  ? m.copyWith(
-                      estadoPostulacion: estado,
-                      notaEstado: cleanNote,
-                      clearNotaEstado: cleanNote == null,
-                    )
-                  : m,
-            )
-            .toList();
-      }
-
-      _postulacionesCandidato = _postulacionesCandidato
-          .map(
-            (p) => p.id == postulacionId
-                ? p.copyWith(
-                    estado: estado,
-                    notaEstado: cleanNote,
-                    clearNotaEstado: cleanNote == null,
-                    matchActivo: !isClosing && p.matchId != null,
-                    updatedAt: now,
-                    enEntrevistaEn: estado == ApplicationStages.enEntrevista
-                        ? (p.enEntrevistaEn ?? now)
-                        : p.enEntrevistaEn,
-                    cerradaEn: isClosing ? (p.cerradaEn ?? now) : p.cerradaEn,
-                  )
-                : p,
-          )
-          .toList();
+      _syncStageInMemory(
+        postulacionId: postulacionId,
+        estado: estado,
+        cleanNote: cleanNote,
+        updateNote: true,
+        vacanteId: vacanteId,
+      );
 
       _submitting = false;
       _error = null;
@@ -322,6 +270,108 @@ class ApplicationsProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  /// Sincroniza en memoria el cambio automático a `en_entrevista` cuando se agenda una cita.
+  void marcarEnEntrevistaLocal({
+    String? postulacionId,
+    String? matchId,
+    String? vacanteId,
+  }) {
+    if ((postulacionId == null || postulacionId.isEmpty) &&
+        (matchId == null || matchId.isEmpty)) {
+      return;
+    }
+    _syncStageInMemory(
+      postulacionId: postulacionId,
+      matchId: matchId,
+      estado: ApplicationStages.enEntrevista,
+      cleanNote: null,
+      updateNote: false,
+      vacanteId: vacanteId,
+    );
+    notifyListeners();
+  }
+
+  void _syncStageInMemory({
+    String? postulacionId,
+    String? matchId,
+    required String estado,
+    required String? cleanNote,
+    required bool updateNote,
+    String? vacanteId,
+  }) {
+    final now = DateTime.now();
+    final isClosing = estado == ApplicationStages.cerrada;
+
+    bool matchesPostOrMatch(String? pId, String? mId) {
+      if (postulacionId != null &&
+          postulacionId.isNotEmpty &&
+          pId == postulacionId) {
+        return true;
+      }
+      if (matchId != null && matchId.isNotEmpty && mId == matchId) {
+        return true;
+      }
+      return false;
+    }
+
+    final keysToUpdate = (vacanteId != null &&
+            _postulantesPorVacante.containsKey(vacanteId))
+        ? <String>[vacanteId]
+        : _postulantesPorVacante.keys.toList();
+
+    for (final key in keysToUpdate) {
+      _postulantesPorVacante[key] = _postulantesPorVacante[key]!
+          .map(
+            (item) => matchesPostOrMatch(item.postulacionId, item.matchId)
+                ? item.copyWith(
+                    estado: estado,
+                    notaEstado: updateNote ? cleanNote : item.notaEstado,
+                    clearNotaEstado: updateNote && cleanNote == null,
+                    matchActivo: !isClosing && item.matchId != null,
+                    updatedAt: now,
+                  )
+                : item,
+          )
+          .toList();
+    }
+
+    if (isClosing) {
+      _matchesActivos = _matchesActivos
+          .where((m) => !matchesPostOrMatch(m.postulacionId, m.id))
+          .toList();
+    } else {
+      _matchesActivos = _matchesActivos
+          .map(
+            (m) => matchesPostOrMatch(m.postulacionId, m.id)
+                ? m.copyWith(
+                    estadoPostulacion: estado,
+                    notaEstado: updateNote ? cleanNote : m.notaEstado,
+                    clearNotaEstado: updateNote && cleanNote == null,
+                  )
+                : m,
+          )
+          .toList();
+    }
+
+    _postulacionesCandidato = _postulacionesCandidato
+        .map(
+          (p) => matchesPostOrMatch(p.id, p.matchId)
+              ? p.copyWith(
+                  estado: estado,
+                  notaEstado: updateNote ? cleanNote : p.notaEstado,
+                  clearNotaEstado: updateNote && cleanNote == null,
+                  matchActivo: !isClosing && p.matchId != null,
+                  updatedAt: now,
+                  enEntrevistaEn: estado == ApplicationStages.enEntrevista
+                      ? (p.enEntrevistaEn ?? now)
+                      : p.enEntrevistaEn,
+                  cerradaEn: isClosing ? (p.cerradaEn ?? now) : p.cerradaEn,
+                )
+              : p,
+        )
+        .toList();
   }
 
   static String? _normalizeNote(String? raw) {

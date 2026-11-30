@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../auth/data/models.dart';
 import '../auth/state/auth_provider.dart';
 import '../notifications/widgets/notifications_scope.dart';
+import '../interviews/screens/interviews_screen.dart';
 import '../profile/profile_summary_screen.dart';
 import '../theme.dart';
 import '../vacancies/screens/candidate_liked_jobs_screen.dart';
@@ -63,10 +64,12 @@ class _HomeShellState extends State<HomeShell> {
         ? const <Widget>[
             DeckScreen(),
             CandidateLikedJobsScreen(),
+            InterviewsScreen(),
             ProfileSummaryScreen(),
           ]
         : const <Widget>[
             RecruiterVacanciesScreen(),
+            InterviewsScreen(),
             ProfileSummaryScreen(),
           ];
 
@@ -83,6 +86,11 @@ class _HomeShellState extends State<HomeShell> {
               label: 'Postulaciones',
             ),
             BottomNavigationBarItem(
+              icon: Icon(Icons.event_note_outlined),
+              activeIcon: Icon(Icons.event_note),
+              label: 'Entrevistas',
+            ),
+            BottomNavigationBarItem(
               icon: Icon(Icons.person_outline),
               activeIcon: Icon(Icons.person),
               label: 'Perfil',
@@ -93,6 +101,11 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icon(Icons.business_center_outlined),
               activeIcon: Icon(Icons.business_center),
               label: 'Vacantes',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.event_note_outlined),
+              activeIcon: Icon(Icons.event_note),
+              label: 'Entrevistas',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.person_outline),
