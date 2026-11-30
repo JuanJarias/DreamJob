@@ -5,9 +5,12 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/widgets/auth_error_banner.dart';
 import '../../../../core/presentation/theme.dart';
 import '../../../vacancies/domain/entities/vacancy.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../../core/presentation/widgets/common.dart';
 import '../../domain/entities/career_agent.dart';
 import '../providers/form_agent_provider.dart';
+import '../providers/form_automation_provider.dart';
+import '../widgets/form_fill_report_card.dart';
 
 /// Drafts answers for the questions of an external application form. The
 /// candidate reviews them, pastes them in the portal and the submission is
@@ -31,6 +34,7 @@ class _FormAutofillScreenState extends State<FormAutofillScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<FormAgentProvider>().resetDrafts();
+      context.read<FormAutomationProvider?>()?.reset();
     });
   }
 
@@ -57,6 +61,26 @@ class _FormAutofillScreenState extends State<FormAutofillScreen> {
       vacancyId: widget.vacancy?.id,
       rawQuestions: _questionsController.text,
       formUrl: _formUrl,
+    );
+  }
+
+  /// Playwright opens the page, lists its questions and the agent drafts
+  /// the answers right away.
+  Future<void> _readForm(FormAutomationProvider automation) async {
+    FocusScope.of(context).unfocus();
+    final form = await automation.readForm(_urlController.text);
+    if (form == null || !mounted) return;
+    _questionsController.text = automation.questionsText;
+    await _draft();
+  }
+
+  Future<void> _autofill(FormAutomationProvider automation) async {
+    final userId = _userId;
+    if (userId == null) return;
+    await automation.fillForm(
+      userId: userId,
+      vacancyId: widget.vacancy?.id,
+      drafts: context.read<FormAgentProvider>().drafts,
     );
   }
 
@@ -106,6 +130,7 @@ class _FormAutofillScreenState extends State<FormAutofillScreen> {
   @override
   Widget build(BuildContext context) {
     final agent = context.watch<FormAgentProvider>();
+    final automation = context.watch<FormAutomationProvider?>();
     final vacancy = widget.vacancy;
 
     return Scaffold(
@@ -148,6 +173,10 @@ class _FormAutofillScreenState extends State<FormAutofillScreen> {
               AuthErrorBanner(error: agent.error),
               const SizedBox(height: 16),
             ],
+            if (automation?.error != null) ...[
+              AuthErrorBanner(error: automation!.error),
+              const SizedBox(height: 16),
+            ],
             DjCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -161,6 +190,47 @@ class _FormAutofillScreenState extends State<FormAutofillScreen> {
                       prefixIcon: Icon(Icons.link),
                     ),
                   ),
+                  if (automation != null) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const Key('btn_use_demo_form'),
+                        onPressed: automation.busy
+                            ? null
+                            : () => setState(
+                                () => _urlController.text =
+                                    demoApplicationFormUrl,
+                              ),
+                        icon: const Icon(Icons.science_outlined, size: 18),
+                        label: const Text('Usar formulario de prueba'),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      key: const Key('btn_read_form'),
+                      onPressed: automation.busy || agent.drafting
+                          ? null
+                          : () => _readForm(automation),
+                      icon: automation.reading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.travel_explore, size: 18),
+                      label: Text(
+                        automation.reading
+                            ? 'Abriendo el formulario en el navegador...'
+                            : 'Leer preguntas desde el enlace',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        foregroundColor: DjColors.navy,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(23),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   TextField(
                     key: const Key('field_form_questions'),
@@ -219,6 +289,42 @@ class _FormAutofillScreenState extends State<FormAutofillScreen> {
                 ),
               );
             }),
+            if (agent.drafts.isNotEmpty &&
+                automation?.form != null &&
+                automation!.form!.fields.length == agent.drafts.length) ...[
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                key: const Key('btn_autofill_form'),
+                onPressed: automation.busy ? null : () => _autofill(automation),
+                icon: automation.filling
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.smart_toy_outlined, size: 18),
+                label: Text(
+                  automation.filling
+                      ? 'Playwright está llenando el formulario...'
+                      : 'Llenar el formulario en el portal',
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: DjColors.green,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(25),
+                  ),
+                ),
+              ),
+            ],
+            if (automation?.report != null) ...[
+              const SizedBox(height: 16),
+              FormFillReportCard(report: automation!.report!),
+            ],
             if (agent.drafts.isNotEmpty) ...[
               const SizedBox(height: 20),
               if (agent.submitted)

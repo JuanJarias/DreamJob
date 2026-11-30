@@ -8,7 +8,6 @@ class TailoredDocuments {
     required this.coverLetter,
     this.highlightedKeywords = const [],
   });
-
 }
 
 class FrequentAnswer {
@@ -21,7 +20,6 @@ class FrequentAnswer {
     required this.question,
     required this.answer,
   });
-
 }
 
 class AnswerSources {
@@ -66,6 +64,7 @@ class AtsLogActions {
   static const String formFilled = 'formulario_diligenciado';
   static const String answerCopied = 'respuesta_copiada';
   static const String formSubmitted = 'formulario_enviado';
+  static const String formAutofilled = 'formulario_autollenado';
 
   static String label(String action) {
     switch (action) {
@@ -77,6 +76,8 @@ class AtsLogActions {
         return 'Respuesta copiada';
       case formSubmitted:
         return 'Formulario marcado como enviado';
+      case formAutofilled:
+        return 'Formulario llenado en el portal con Playwright';
       default:
         return action;
     }
@@ -97,7 +98,6 @@ class AtsLogEntry {
     this.detail = const {},
     this.createdAt,
   });
-
 }
 
 /// Error raised by the career agent Edge Function, already in Spanish.

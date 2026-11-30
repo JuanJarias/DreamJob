@@ -990,7 +990,8 @@ create table if not exists public.bitacora_ats (
     'documentos_adaptados',
     'formulario_diligenciado',
     'respuesta_copiada',
-    'formulario_enviado'
+    'formulario_enviado',
+    'formulario_autollenado'
   )),
   detalle jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
@@ -1001,6 +1002,16 @@ create index if not exists bitacora_ats_usuario_idx
 
 alter table public.documentos_adaptados enable row level security;
 alter table public.respuestas_frecuentes enable row level security;
+-- Databases created before the browser autofill (#53) need the new action.
+alter table public.bitacora_ats drop constraint if exists bitacora_ats_accion_check;
+alter table public.bitacora_ats add constraint bitacora_ats_accion_check check (accion in (
+  'documentos_adaptados',
+  'formulario_diligenciado',
+  'respuesta_copiada',
+  'formulario_enviado',
+  'formulario_autollenado'
+));
+
 alter table public.bitacora_ats enable row level security;
 
 drop policy if exists "documentos_adaptados_select_propio" on public.documentos_adaptados;

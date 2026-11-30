@@ -1,26 +1,26 @@
 // Career agent for candidates (#52 and #53). Runs with the caller's JWT, so
 // every read goes through the same RLS policies as the app.
-import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import {
   alignAnswers,
   buildFormPrompt,
   buildTailorPrompt,
   type CandidateContext,
-  FORM_SCHEMA,
-  type FormAnswer,
+  FORM_FORMAT,
   type FrequentAnswer,
+  isTailoredDocuments,
   MODEL,
   parseQuestions,
+  readFormAnswers,
   SYSTEM_PROMPT,
-  TAILOR_SCHEMA,
-  type TailoredDocuments,
+  TAILOR_FORMAT,
   type VacancyContext,
 } from "./agent.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
 };
 
 class AgentError extends Error {
@@ -47,7 +47,10 @@ function techNames(rows: TechRow[] | null | undefined): string[] {
 // deno-lint-ignore no-explicit-any
 type Supabase = any;
 
-async function loadCandidate(supabase: Supabase, userId: string): Promise<CandidateContext> {
+async function loadCandidate(
+  supabase: Supabase,
+  userId: string,
+): Promise<CandidateContext> {
   const { data, error } = await supabase
     .from("usuarios")
     .select(
@@ -56,11 +59,20 @@ async function loadCandidate(supabase: Supabase, userId: string): Promise<Candid
     .eq("id", userId)
     .maybeSingle();
   if (error) throw new AgentError(500, "database_error", error.message);
-  if (!data) throw new AgentError(403, "not_a_candidate", "Solo los candidatos pueden usar el agente");
+  if (!data) {
+    throw new AgentError(
+      403,
+      "not_a_candidate",
+      "Solo los candidatos pueden usar el agente",
+    );
+  }
   return { ...data, tecnologias: techNames(data.usuario_tecnologias) };
 }
 
-async function loadVacancy(supabase: Supabase, vacancyId: string): Promise<VacancyContext> {
+async function loadVacancy(
+  supabase: Supabase,
+  vacancyId: string,
+): Promise<VacancyContext> {
   const { data, error } = await supabase
     .from("vacantes")
     .select(
@@ -69,7 +81,13 @@ async function loadVacancy(supabase: Supabase, vacancyId: string): Promise<Vacan
     .eq("id", vacancyId)
     .maybeSingle();
   if (error) throw new AgentError(500, "database_error", error.message);
-  if (!data) throw new AgentError(404, "vacancy_not_found", "La vacante no existe o ya no está disponible");
+  if (!data) {
+    throw new AgentError(
+      404,
+      "vacancy_not_found",
+      "La vacante no existe o ya no está disponible",
+    );
+  }
   return {
     ...data,
     empresa: data.empresas?.nombre ?? "la empresa",
@@ -78,44 +96,96 @@ async function loadVacancy(supabase: Supabase, vacancyId: string): Promise<Vacan
   };
 }
 
-async function askClaude<T>(
-  anthropic: Anthropic,
-  prompt: string,
-  schema: Record<string, unknown>,
-): Promise<T> {
-  const response = await anthropic.beta.messages.create({
-    model: MODEL,
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: {
-      effort: "medium",
-      format: { type: "json_schema", schema },
-    },
-    system: SYSTEM_PROMPT,
-    messages: [{ role: "user", content: prompt }],
-  });
+const DEEPSEEK_URL = "https://api.deepseek.com/chat/completions";
 
-  if (response.stop_reason === "refusal") {
-    throw new AgentError(422, "refused", "El agente no pudo procesar esta solicitud");
+async function askModel(
+  apiKey: string,
+  prompt: string,
+  format: string,
+): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetch(DEEPSEEK_URL, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 8000,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: `${SYSTEM_PROMPT} ${format}` },
+          { role: "user", content: prompt },
+        ],
+      }),
+      signal: AbortSignal.timeout(110_000),
+    });
+  } catch (error) {
+    console.error("DeepSeek request failed", error);
+    throw new AgentError(
+      502,
+      "agent_unavailable",
+      "El agente no está disponible, intenta de nuevo",
+    );
   }
-  if (response.stop_reason === "max_tokens") {
-    throw new AgentError(502, "truncated", "La respuesta del agente quedó incompleta, intenta de nuevo");
+  if (response.status === 429) {
+    throw new AgentError(
+      429,
+      "rate_limited",
+      "El agente está ocupado, intenta en un momento",
+    );
   }
-  const text = response.content.find((block) => block.type === "text");
-  if (!text || text.type !== "text") {
-    throw new AgentError(502, "empty_response", "El agente no devolvió contenido");
+  if (!response.ok) {
+    console.error("DeepSeek API error", response.status, await response.text());
+    throw new AgentError(
+      502,
+      "agent_unavailable",
+      "El agente no está disponible, intenta de nuevo",
+    );
   }
-  return JSON.parse(text.text) as T;
+  const data = await response.json();
+  const choice = data?.choices?.[0];
+  if (choice?.finish_reason === "length") {
+    throw new AgentError(
+      502,
+      "truncated",
+      "La respuesta del agente quedó incompleta, intenta de nuevo",
+    );
+  }
+  const content = choice?.message?.content;
+  if (typeof content !== "string" || !content.trim()) {
+    throw new AgentError(
+      502,
+      "empty_response",
+      "El agente no devolvió contenido",
+    );
+  }
+  try {
+    return JSON.parse(content);
+  } catch {
+    throw new AgentError(
+      502,
+      "invalid_response",
+      "El agente devolvió una respuesta inválida, intenta de nuevo",
+    );
+  }
 }
 
 async function handle(req: Request): Promise<Response> {
   const authorization = req.headers.get("Authorization");
-  if (!authorization) throw new AgentError(401, "unauthenticated", "Debes iniciar sesión");
+  if (!authorization) {
+    throw new AgentError(401, "unauthenticated", "Debes iniciar sesión");
+  }
 
-  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
+  const apiKey = Deno.env.get("DEEPSEEK_API_KEY");
   if (!apiKey) {
-    throw new AgentError(503, "agent_not_configured", "El agente de IA no está configurado en el servidor");
+    throw new AgentError(
+      503,
+      "agent_not_configured",
+      "El agente de IA no está configurado en el servidor",
+    );
   }
 
   const supabase = createClient(
@@ -125,14 +195,15 @@ async function handle(req: Request): Promise<Response> {
   );
   const { data: auth } = await supabase.auth.getUser();
   const user = auth?.user;
-  if (!user) throw new AgentError(401, "unauthenticated", "Debes iniciar sesión");
+  if (!user) {
+    throw new AgentError(401, "unauthenticated", "Debes iniciar sesión");
+  }
 
   const body = await req.json().catch(() => null);
   if (!body || typeof body.action !== "string") {
     throw new AgentError(400, "bad_request", "Solicitud inválida");
   }
 
-  const anthropic = new Anthropic({ apiKey });
   const candidate = await loadCandidate(supabase, user.id);
 
   if (body.action === "tailor_documents") {
@@ -140,21 +211,36 @@ async function handle(req: Request): Promise<Response> {
       throw new AgentError(400, "bad_request", "Falta la vacante");
     }
     if (!candidate.hoja_vida_base?.trim()) {
-      throw new AgentError(422, "missing_resume", "Guarda primero tu hoja de vida base");
+      throw new AgentError(
+        422,
+        "missing_resume",
+        "Guarda primero tu hoja de vida base",
+      );
     }
     const vacancy = await loadVacancy(supabase, body.vacancy_id);
-    const result = await askClaude<TailoredDocuments>(
-      anthropic,
+    const result = await askModel(
+      apiKey,
       buildTailorPrompt(candidate, vacancy),
-      TAILOR_SCHEMA,
+      TAILOR_FORMAT,
     );
+    if (!isTailoredDocuments(result)) {
+      throw new AgentError(
+        502,
+        "invalid_response",
+        "El agente devolvió una respuesta inválida, intenta de nuevo",
+      );
+    }
     return json(result);
   }
 
   if (body.action === "answer_form") {
     const questions = parseQuestions(body.questions);
     if (!questions) {
-      throw new AgentError(400, "bad_questions", "Envía entre 1 y 15 preguntas de máximo 300 caracteres");
+      throw new AgentError(
+        400,
+        "bad_questions",
+        "Envía entre 1 y 15 preguntas de máximo 300 caracteres",
+      );
     }
     const vacancy = typeof body.vacancy_id === "string"
       ? await loadVacancy(supabase, body.vacancy_id)
@@ -165,33 +251,44 @@ async function handle(req: Request): Promise<Response> {
       .eq("usuario_id", user.id);
     if (error) throw new AgentError(500, "database_error", error.message);
 
-    const result = await askClaude<{ answers: FormAnswer[] }>(
-      anthropic,
-      buildFormPrompt(candidate, vacancy, (faq ?? []) as FrequentAnswer[], questions),
-      FORM_SCHEMA,
+    const result = await askModel(
+      apiKey,
+      buildFormPrompt(
+        candidate,
+        vacancy,
+        (faq ?? []) as FrequentAnswer[],
+        questions,
+      ),
+      FORM_FORMAT,
     );
-    return json({ answers: alignAnswers(questions, result.answers) });
+    const answers = readFormAnswers(result);
+    if (!answers) {
+      throw new AgentError(
+        502,
+        "invalid_response",
+        "El agente devolvió una respuesta inválida, intenta de nuevo",
+      );
+    }
+    return json({ answers: alignAnswers(questions, answers) });
   }
 
   throw new AgentError(400, "bad_request", "Acción no soportada");
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
   try {
     return await handle(req);
   } catch (error) {
     if (error instanceof AgentError) {
       return json({ error: error.code, message: error.message }, error.status);
     }
-    if (error instanceof Anthropic.RateLimitError) {
-      return json({ error: "rate_limited", message: "El agente está ocupado, intenta en un momento" }, 429);
-    }
-    if (error instanceof Anthropic.APIError) {
-      console.error("Anthropic API error", error.status, error.message);
-      return json({ error: "agent_unavailable", message: "El agente no está disponible, intenta de nuevo" }, 502);
-    }
     console.error("Unexpected career-agent error", error);
-    return json({ error: "internal_error", message: "Ocurrió un error inesperado, intenta de nuevo" }, 500);
+    return json({
+      error: "internal_error",
+      message: "Ocurrió un error inesperado, intenta de nuevo",
+    }, 500);
   }
 });

@@ -4,7 +4,9 @@ import {
   buildFormPrompt,
   buildTailorPrompt,
   type CandidateContext,
+  isTailoredDocuments,
   parseQuestions,
+  readFormAnswers,
   type VacancyContext,
 } from "./agent.ts";
 
@@ -69,4 +71,39 @@ Deno.test("answers are realigned and gaps are flagged", () => {
     ]),
     ["primera", "[Completar: respuesta]", "tercera"],
   );
+});
+
+Deno.test("isTailoredDocuments accepts only complete documents", () => {
+  assertEquals(
+    isTailoredDocuments({
+      resume: "CV",
+      cover_letter: "Carta",
+      highlighted_keywords: ["Flutter"],
+    }),
+    true,
+  );
+  assertEquals(
+    isTailoredDocuments({
+      resume: "CV",
+      cover_letter: "",
+      highlighted_keywords: [],
+    }),
+    false,
+  );
+  assertEquals(isTailoredDocuments({ resume: "CV" }), false);
+  assertEquals(isTailoredDocuments(null), false);
+});
+
+Deno.test("readFormAnswers keeps well formed answers and rejects other shapes", () => {
+  assertEquals(
+    readFormAnswers({
+      answers: [{ question_index: 0, answer: "Sí" }, {
+        question_index: "1",
+        answer: "x",
+      }],
+    }),
+    [{ question_index: 0, answer: "Sí" }],
+  );
+  assertEquals(readFormAnswers({ respuestas: [] }), null);
+  assertEquals(readFormAnswers("texto"), null);
 });
