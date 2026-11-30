@@ -1,5 +1,7 @@
-import 'package:dreamjob/vacancies/data/models.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dreamjob/features/vacancies/data/models/vacancy_model.dart';
+import 'package:dreamjob/features/vacancies/data/models/technology_model.dart';
 
 void main() {
   group('Technology Model Tests', () {
@@ -10,7 +12,7 @@ void main() {
         'categoria': 'Móvil',
       };
 
-      final tech = Technology.fromMap(map);
+      final tech = TechnologyModel.fromMap(map);
       expect(tech.id, 'tech-1');
       expect(tech.nombre, 'Flutter');
       expect(tech.categoria, 'Móvil');
@@ -74,7 +76,7 @@ void main() {
         ],
       };
 
-      final vacancy = Vacancy.fromMap(map);
+      final vacancy = VacancyModel.fromMap(map);
 
       expect(vacancy.id, 'vac-1');
       expect(vacancy.empresaId, 'emp-10');
@@ -100,7 +102,7 @@ void main() {
         'salario_max': 2000000.50,
       };
 
-      final vacancy = Vacancy.fromMap(map);
+      final vacancy = VacancyModel.fromMap(map);
 
       expect(vacancy.salarioMin, 1500000);
       expect(vacancy.salarioMax, 2000001);
@@ -176,7 +178,7 @@ void main() {
         ],
       };
 
-      final vacA = Vacancy.fromMap(mapWithSwipes);
+      final vacA = VacancyModel.fromMap(mapWithSwipes);
       expect(vacA.candidatosInteresados, 2);
 
       final mapDirect = {
@@ -189,7 +191,7 @@ void main() {
         'candidatos_interesados': 5,
       };
 
-      final vacB = Vacancy.fromMap(mapDirect);
+      final vacB = VacancyModel.fromMap(mapDirect);
       expect(vacB.candidatosInteresados, 5);
 
       final copy = vacB.copyWith(candidatosInteresados: 8);

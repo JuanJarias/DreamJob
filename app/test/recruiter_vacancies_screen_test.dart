@@ -1,12 +1,13 @@
-import 'package:dreamjob/auth/state/auth_provider.dart';
-import 'package:dreamjob/vacancies/data/models.dart';
-import 'package:dreamjob/vacancies/screens/recruiter_vacancies_screen.dart';
-import 'package:dreamjob/vacancies/state/vacancies_provider.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
+import 'package:dreamjob/features/vacancies/presentation/screens/recruiter_vacancies_screen.dart';
+import 'package:dreamjob/features/vacancies/presentation/providers/vacancies_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   group('RecruiterVacanciesScreen Tests', () {
@@ -68,7 +69,7 @@ void main() {
         vacantesIniciales: [vacante1, vacante2],
       );
 
-      vacanciesProvider = VacanciesProvider(repository: fakeRepo);
+      vacanciesProvider = buildVacanciesProvider(repository: fakeRepo);
     });
 
     Widget createTestWidget() {
@@ -193,7 +194,7 @@ void main() {
       'Muestra estado vacío claro y botón para publicar cuando no hay ofertas',
       (WidgetTester tester) async {
         final emptyRepo = FakeVacanciesRepository(vacantesIniciales: []);
-        final emptyVacancies = VacanciesProvider(repository: emptyRepo);
+        final emptyVacancies = buildVacanciesProvider(repository: emptyRepo);
 
         await tester.pumpWidget(
           MultiProvider(

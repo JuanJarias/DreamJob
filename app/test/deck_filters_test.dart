@@ -1,11 +1,11 @@
-import 'package:dreamjob/auth/data/models.dart';
-import 'package:dreamjob/auth/state/auth_provider.dart';
-import 'package:dreamjob/deck_filters/data/models.dart';
-import 'package:dreamjob/deck_filters/screens/deck_filters_screen.dart';
-import 'package:dreamjob/deck_filters/state/deck_filters_provider.dart';
-import 'package:dreamjob/swipes/state/swipes_provider.dart';
-import 'package:dreamjob/vacancies/data/models.dart';
-import 'package:dreamjob/vacancies/screens/job_detail_screen.dart';
+import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
+import 'package:dreamjob/features/deck_filters/domain/entities/deck_filters.dart';
+import 'package:dreamjob/features/deck_filters/presentation/screens/deck_filters_screen.dart';
+import 'package:dreamjob/features/deck_filters/presentation/providers/deck_filters_provider.dart';
+import 'package:dreamjob/features/swipes/presentation/providers/swipes_provider.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
+import 'package:dreamjob/features/vacancies/presentation/screens/job_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +13,7 @@ import 'fakes/fake_deck_filters_repository.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const novaTech = CompanyProfile(
@@ -103,7 +104,7 @@ void main() {
   group('#55 DeckFiltersProvider', () {
     test('Loads, blocks and unblocks companies', () async {
       final repo = FakeDeckFiltersRepository();
-      final provider = DeckFiltersProvider(repository: repo);
+      final provider = buildDeckFiltersProvider(repository: repo);
 
       await provider.load('cand-1');
       expect(provider.blockedCompanies, isEmpty);
@@ -125,7 +126,7 @@ void main() {
 
     test('Rolls back the strict salary switch when saving fails', () async {
       final repo = FakeDeckFiltersRepository();
-      final provider = DeckFiltersProvider(repository: repo);
+      final provider = buildDeckFiltersProvider(repository: repo);
       await provider.load('cand-1');
 
       repo.shouldThrow = true;
@@ -141,7 +142,7 @@ void main() {
 
     test('Does not refetch for the same user unless forced', () async {
       final repo = FakeDeckFiltersRepository();
-      final provider = DeckFiltersProvider(repository: repo);
+      final provider = buildDeckFiltersProvider(repository: repo);
       await provider.load('cand-1');
       await provider.load('cand-1');
       expect(repo.fetchCount, 1);
@@ -152,7 +153,7 @@ void main() {
 
   group('#55 SwipesProvider with deck filters', () {
     test('Applies filters on load and drops a company on demand', () async {
-      final swipes = SwipesProvider(
+      final swipes = buildSwipesProvider(
         swipesRepository: FakeSwipesRepository(),
         vacanciesRepository: FakeVacanciesRepository(
           vacantesIniciales: [fullRange, lowRange, noSalary],
@@ -195,8 +196,8 @@ void main() {
           ),
         ],
       );
-      filters = DeckFiltersProvider(repository: repo);
-      swipes = SwipesProvider(
+      filters = buildDeckFiltersProvider(repository: repo);
+      swipes = buildSwipesProvider(
         swipesRepository: FakeSwipesRepository(),
         vacanciesRepository: FakeVacanciesRepository(
           vacantesIniciales: [fullRange, lowRange],

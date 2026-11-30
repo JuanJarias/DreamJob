@@ -1,44 +1,49 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'applications/screens/matches_screen.dart';
-import 'applications/screens/recruiter_applicants_screen.dart';
-import 'applications/state/applications_provider.dart';
-import 'auth/screens/complete_google_signup_screen.dart';
-import 'auth/screens/login_screen.dart';
-import 'auth/screens/register_candidate_screen.dart';
-import 'auth/screens/register_recruiter_screen.dart';
-import 'auth/screens/register_role_screen.dart';
-import 'auth/screens/splash_screen.dart';
-import 'auth/state/auth_provider.dart';
-import 'career_agent/screens/ats_log_screen.dart';
-import 'career_agent/screens/form_autofill_screen.dart';
-import 'career_agent/screens/frequent_answers_screen.dart';
-import 'career_agent/screens/tailor_documents_screen.dart';
-import 'career_agent/state/documents_agent_provider.dart';
-import 'career_agent/state/form_agent_provider.dart';
-import 'deck_filters/screens/deck_filters_screen.dart';
-import 'deck_filters/state/deck_filters_provider.dart';
-import 'gmail/screens/verification_codes_screen.dart';
-import 'gmail/state/verification_codes_provider.dart';
-import 'home/home_shell.dart';
-import 'notifications/screens/notifications_screen.dart';
-import 'notifications/state/notifications_provider.dart';
-import 'profile/candidate_preferences_screen.dart';
-import 'profile/edit_profile_screen.dart';
-import 'profile/profile_summary_screen.dart';
-import 'swipes/state/swipes_provider.dart';
-import 'theme.dart';
-import 'vacancies/data/models.dart';
-import 'vacancies/screens/job_detail_screen.dart';
-import 'vacancies/screens/vacancy_form_screen.dart';
-import 'vacancies/state/vacancies_provider.dart';
+import 'features/applications/presentation/screens/matches_screen.dart';
+import 'features/applications/presentation/screens/recruiter_applicants_screen.dart';
+import 'features/applications/presentation/providers/applications_provider.dart';
+import 'features/auth/presentation/screens/complete_google_signup_screen.dart';
+import 'features/auth/presentation/screens/login_screen.dart';
+import 'features/auth/presentation/screens/register_candidate_screen.dart';
+import 'features/auth/presentation/screens/register_recruiter_screen.dart';
+import 'features/auth/presentation/screens/register_role_screen.dart';
+import 'features/auth/presentation/screens/splash_screen.dart';
+import 'features/auth/presentation/providers/auth_provider.dart';
+import 'features/career_agent/presentation/screens/ats_log_screen.dart';
+import 'features/career_agent/presentation/screens/form_autofill_screen.dart';
+import 'features/career_agent/presentation/screens/frequent_answers_screen.dart';
+import 'features/career_agent/presentation/screens/tailor_documents_screen.dart';
+import 'features/career_agent/presentation/providers/documents_agent_provider.dart';
+import 'features/career_agent/presentation/providers/form_agent_provider.dart';
+import 'features/deck_filters/presentation/screens/deck_filters_screen.dart';
+import 'features/deck_filters/presentation/providers/deck_filters_provider.dart';
+import 'features/gmail/presentation/screens/verification_codes_screen.dart';
+import 'features/gmail/presentation/providers/verification_codes_provider.dart';
+import 'features/home/presentation/screens/home_shell.dart';
+import 'features/notifications/presentation/screens/notifications_screen.dart';
+import 'features/notifications/presentation/providers/notifications_provider.dart';
+import 'features/interviews/presentation/screens/interviews_screen.dart';
+import 'features/interviews/presentation/screens/schedule_interview_screen.dart';
+import 'features/interviews/presentation/providers/interviews_provider.dart';
+import 'features/profile/presentation/screens/candidate_preferences_screen.dart';
+import 'features/profile/presentation/screens/edit_profile_screen.dart';
+import 'features/profile/presentation/screens/profile_summary_screen.dart';
+import 'features/swipes/presentation/providers/swipes_provider.dart';
+import 'core/di/injection_container.dart';
+import 'core/presentation/theme.dart';
+import 'features/vacancies/domain/entities/vacancy.dart';
+import 'features/vacancies/presentation/screens/job_detail_screen.dart';
+import 'features/vacancies/presentation/screens/vacancy_form_screen.dart';
+import 'features/vacancies/presentation/providers/vacancies_provider.dart';
 
 Future<void> main() async {
   await Supabase.initialize(
     url: const String.fromEnvironment('SUPABASE_URL'),
     publishableKey: const String.fromEnvironment('SUPABASE_ANON_KEY'),
   );
+  initDependencies();
   runApp(const DreamJobApp());
 }
 
@@ -52,6 +57,7 @@ class DreamJobApp extends StatefulWidget {
   final VerificationCodesProvider? verificationCodesProvider;
   final DocumentsAgentProvider? documentsAgentProvider;
   final FormAgentProvider? formAgentProvider;
+  final InterviewsProvider? interviewsProvider;
   final String initialRoute;
 
   const DreamJobApp({
@@ -65,6 +71,7 @@ class DreamJobApp extends StatefulWidget {
     this.verificationCodesProvider,
     this.documentsAgentProvider,
     this.formAgentProvider,
+    this.interviewsProvider,
     this.initialRoute = '/splash',
   });
 
@@ -82,24 +89,26 @@ class _DreamJobAppState extends State<DreamJobApp> {
   late final VerificationCodesProvider _verificationCodesProvider;
   late final DocumentsAgentProvider _documentsAgentProvider;
   late final FormAgentProvider _formAgentProvider;
+  late final InterviewsProvider _interviewsProvider;
 
   @override
   void initState() {
     super.initState();
-    _authProvider = widget.authProvider ?? AuthProvider();
-    _vacanciesProvider = widget.vacanciesProvider ?? VacanciesProvider();
-    _swipesProvider = widget.swipesProvider ?? SwipesProvider();
+    _authProvider = widget.authProvider ?? sl<AuthProvider>();
+    _vacanciesProvider = widget.vacanciesProvider ?? sl<VacanciesProvider>();
+    _swipesProvider = widget.swipesProvider ?? sl<SwipesProvider>();
     _applicationsProvider =
-        widget.applicationsProvider ?? ApplicationsProvider();
+        widget.applicationsProvider ?? sl<ApplicationsProvider>();
     _deckFiltersProvider =
-        widget.deckFiltersProvider ?? DeckFiltersProvider();
+        widget.deckFiltersProvider ?? sl<DeckFiltersProvider>();
     _notificationsProvider =
-        widget.notificationsProvider ?? NotificationsProvider();
+        widget.notificationsProvider ?? sl<NotificationsProvider>();
     _verificationCodesProvider =
-        widget.verificationCodesProvider ?? VerificationCodesProvider();
+        widget.verificationCodesProvider ?? sl<VerificationCodesProvider>();
     _documentsAgentProvider =
-        widget.documentsAgentProvider ?? DocumentsAgentProvider();
-    _formAgentProvider = widget.formAgentProvider ?? FormAgentProvider();
+        widget.documentsAgentProvider ?? sl<DocumentsAgentProvider>();
+    _formAgentProvider = widget.formAgentProvider ?? sl<FormAgentProvider>();
+    _interviewsProvider = widget.interviewsProvider ?? sl<InterviewsProvider>();
   }
 
   @override
@@ -130,6 +139,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
     }
     if (widget.formAgentProvider == null) {
       _formAgentProvider.dispose();
+    }
+    if (widget.interviewsProvider == null) {
+      _interviewsProvider.dispose();
     }
     super.dispose();
   }
@@ -162,6 +174,9 @@ class _DreamJobAppState extends State<DreamJobApp> {
         ChangeNotifierProvider<FormAgentProvider>.value(
           value: _formAgentProvider,
         ),
+        ChangeNotifierProvider<InterviewsProvider>.value(
+          value: _interviewsProvider,
+        ),
       ],
       child: MaterialApp(
         title: 'DreamJob',
@@ -191,8 +206,17 @@ class _DreamJobAppState extends State<DreamJobApp> {
           '/vacancies/new': (context) => const VacancyFormScreen(),
           '/matches': (context) => const MatchesScreen(),
           '/notifications': (context) => const NotificationsScreen(),
+          '/interviews': (context) => const InterviewsScreen(),
         },
         onGenerateRoute: (settings) {
+          if (settings.name == '/interviews/schedule') {
+            final args = settings.arguments as ScheduleInterviewArguments?;
+            if (args != null) {
+              return MaterialPageRoute(
+                builder: (context) => ScheduleInterviewScreen(args: args),
+              );
+            }
+          }
           if (settings.name == '/vacancies/edit') {
             final vacante = settings.arguments as Vacancy?;
             return MaterialPageRoute(
@@ -209,9 +233,8 @@ class _DreamJobAppState extends State<DreamJobApp> {
           }
           if (settings.name == '/agent/form') {
             return MaterialPageRoute(
-              builder: (context) => FormAutofillScreen(
-                vacancy: settings.arguments as Vacancy?,
-              ),
+              builder: (context) =>
+                  FormAutofillScreen(vacancy: settings.arguments as Vacancy?),
             );
           }
           if (settings.name == '/vacancies/applicants') {

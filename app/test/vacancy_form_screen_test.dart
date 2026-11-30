@@ -1,14 +1,15 @@
-import 'package:dreamjob/auth/state/auth_provider.dart';
-import 'package:dreamjob/auth/widgets/auth_primary_button.dart';
-import 'package:dreamjob/auth/widgets/auth_text_field.dart';
-import 'package:dreamjob/vacancies/data/models.dart';
-import 'package:dreamjob/vacancies/screens/vacancy_form_screen.dart';
-import 'package:dreamjob/vacancies/state/vacancies_provider.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
+import 'package:dreamjob/features/auth/presentation/widgets/auth_primary_button.dart';
+import 'package:dreamjob/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
+import 'package:dreamjob/features/vacancies/presentation/screens/vacancy_form_screen.dart';
+import 'package:dreamjob/features/vacancies/presentation/providers/vacancies_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   group('HU-09: VacancyFormScreen Widget Tests', () {
@@ -26,7 +27,7 @@ void main() {
           empresaMonograma: 'TC',
         );
       fakeRepo = FakeVacanciesRepository();
-      vacanciesProvider = VacanciesProvider(repository: fakeRepo);
+      vacanciesProvider = buildVacanciesProvider(repository: fakeRepo);
     });
 
     Widget createScreen({Vacancy? vacancy}) {

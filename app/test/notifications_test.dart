@@ -1,12 +1,13 @@
-import 'package:dreamjob/notifications/data/models.dart';
-import 'package:dreamjob/notifications/screens/notifications_screen.dart';
-import 'package:dreamjob/notifications/state/notifications_provider.dart';
-import 'package:dreamjob/notifications/widgets/notifications_bell.dart';
-import 'package:dreamjob/notifications/widgets/notifications_scope.dart';
+import 'package:dreamjob/features/notifications/domain/entities/app_notification.dart';
+import 'package:dreamjob/features/notifications/presentation/screens/notifications_screen.dart';
+import 'package:dreamjob/features/notifications/presentation/providers/notifications_provider.dart';
+import 'package:dreamjob/features/notifications/presentation/widgets/notifications_bell.dart';
+import 'package:dreamjob/features/notifications/presentation/widgets/notifications_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'fakes/fake_notifications_repository.dart';
+import 'helpers/providers.dart';
 
 void main() {
   AppNotification build(
@@ -32,7 +33,7 @@ void main() {
       final repo = FakeNotificationsRepository(
         initial: [build('n1'), build('n2', read: true)],
       );
-      final provider = NotificationsProvider(repository: repo);
+      final provider = buildNotificationsProvider(repository: repo);
 
       await provider.start('cand-1');
 
@@ -43,7 +44,7 @@ void main() {
 
     test('Real-time notifications are prepended and re-emitted', () async {
       final repo = FakeNotificationsRepository();
-      final provider = NotificationsProvider(repository: repo);
+      final provider = buildNotificationsProvider(repository: repo);
       await provider.start('cand-1');
 
       final received = <AppNotification>[];
@@ -65,7 +66,7 @@ void main() {
       final repo = FakeNotificationsRepository(
         initial: [build('n1'), build('n2')],
       );
-      final provider = NotificationsProvider(repository: repo);
+      final provider = buildNotificationsProvider(repository: repo);
       await provider.start('cand-1');
 
       await provider.markAsRead('n1');
@@ -86,7 +87,7 @@ void main() {
 
     test('Stopping clears the state of the previous user', () async {
       final repo = FakeNotificationsRepository(initial: [build('n1')]);
-      final provider = NotificationsProvider(repository: repo);
+      final provider = buildNotificationsProvider(repository: repo);
       await provider.start('cand-1');
       await provider.stop();
 
@@ -112,7 +113,7 @@ void main() {
           ),
         ],
       );
-      provider = NotificationsProvider(repository: repo);
+      provider = buildNotificationsProvider(repository: repo);
     });
 
     Widget wrap(Widget home) {
@@ -179,7 +180,7 @@ void main() {
     testWidgets('Shows an empty state when there are no notifications', (
       tester,
     ) async {
-      provider = NotificationsProvider(
+      provider = buildNotificationsProvider(
         repository: FakeNotificationsRepository(),
       );
       await provider.start('cand-1');

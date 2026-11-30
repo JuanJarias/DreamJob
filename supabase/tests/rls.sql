@@ -259,6 +259,141 @@ begin
   exception when others then
     null;
   end;
+
+  -- El candidato no debe poder insertar directamente ni programar entrevistas
+  begin
+    insert into public.entrevistas (
+      match_id, vacante_id, usuario_id, reclutador_id,
+      etapa, fecha_hora, modalidad, detalle_acceso
+    )
+    select id, vacante_id, usuario_id, reclutador_id,
+           'Llamada inicial', now() + interval '2 days', 'Virtual', 'https://meet.test/abc'
+    from public.matches
+    limit 1;
+    raise exception 'No debe permitir inserción directa en entrevistas';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$$;
+
+-- Volver a reclutador A para programar, reprogramar, marcar realizada y cancelar entrevistas (#49)
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000001';
+
+do $$
+declare
+  v_match_id uuid;
+  v_ent_1 uuid;
+  v_ent_2 uuid;
+begin
+  select id into v_match_id from public.matches where activo = true limit 1;
+
+  -- No debe permitir fecha en el pasado
+  begin
+    perform public.programar_entrevista(
+      v_match_id,
+      'Entrevista técnica',
+      now() - interval '1 hour',
+      'Virtual',
+      'https://meet.google.com/abc-defg'
+    );
+    raise exception 'Debe rechazar entrevistas con fecha pasada';
+  exception when others then
+    null;
+  end;
+
+  -- Programar entrevista válida
+  v_ent_1 := public.programar_entrevista(
+    v_match_id,
+    'Llamada inicial',
+    now() + interval '1 day',
+    'Virtual',
+    'https://meet.google.com/abc-defg',
+    'Ten listo tu portafolio.'
+  );
+  assert v_ent_1 is not null, 'Debe retornar el ID de la entrevista creada';
+
+  -- Reprogramar entrevista válida
+  perform public.reprogramar_entrevista(
+    v_ent_1,
+    'Entrevista técnica',
+    now() + interval '2 days',
+    'Presencial',
+    'Calle 5 # 10-20, Oficina 301',
+    'Traer documento de identidad.'
+  );
+  assert exists (
+    select 1 from public.entrevistas
+    where id = v_ent_1
+      and etapa = 'Entrevista técnica'
+      and modalidad = 'Presencial'
+      and estado = 'programada'
+  ), 'La entrevista debe reflejar los datos reprogramados';
+
+  -- Marcar como realizada
+  perform public.marcar_entrevista_realizada(v_ent_1);
+  assert exists (
+    select 1 from public.entrevistas where id = v_ent_1 and estado = 'realizada'
+  ), 'El reclutador debe poder marcar la entrevista como realizada';
+
+  -- Programar una segunda entrevista y cancelarla indicando motivo
+  v_ent_2 := public.programar_entrevista(
+    v_match_id,
+    'Entrevista final',
+    now() + interval '3 days',
+    'Virtual',
+    'https://meet.google.com/final-123'
+  );
+
+  begin
+    perform public.cancelar_entrevista(v_ent_2, '   ');
+    raise exception 'Debe exigir motivo al cancelar una entrevista';
+  exception when others then
+    null;
+  end;
+
+  perform public.cancelar_entrevista(v_ent_2, 'Vacante reajustada por agenda del equipo');
+  assert exists (
+    select 1 from public.entrevistas
+    where id = v_ent_2
+      and estado = 'cancelada'
+      and motivo_cancelacion = 'Vacante reajustada por agenda del equipo'
+  ), 'La entrevista cancelada debe guardar su motivo';
+end;
+$$;
+
+-- Volver a candidato B para verificar visibilidad en agenda y registro de nota personal
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000002';
+
+do $$
+declare
+  v_ent_realizada uuid;
+  v_ent_cancelada uuid;
+begin
+  assert (select count(*) from public.entrevistas) = 2,
+    'El candidato debe ver sus entrevistas programadas, realizadas o canceladas';
+
+  select id into v_ent_realizada from public.entrevistas where estado = 'realizada' limit 1;
+  select id into v_ent_cancelada from public.entrevistas where estado = 'cancelada' limit 1;
+
+  -- No puede guardar balance sobre entrevista cancelada o pendiente
+  begin
+    perform public.guardar_nota_entrevista_candidato(v_ent_cancelada, 'No aplica');
+    raise exception 'No debe permitir nota personal en entrevistas no realizadas';
+  exception when others then
+    null;
+  end;
+
+  -- Sí puede guardar balance personal sobre entrevista realizada
+  perform public.guardar_nota_entrevista_candidato(
+    v_ent_realizada,
+    'Me sentí cómodo explicando arquitectura; reforzar pruebas de integración.'
+  );
+  assert exists (
+    select 1 from public.entrevistas
+    where id = v_ent_realizada
+      and nota_candidato = 'Me sentí cómodo explicando arquitectura; reforzar pruebas de integración.'
+  ), 'El candidato debe poder guardar su nota personal tras una entrevista realizada';
 end;
 $$;
 

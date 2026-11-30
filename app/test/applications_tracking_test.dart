@@ -1,11 +1,11 @@
-import 'package:dreamjob/applications/data/models.dart';
-import 'package:dreamjob/applications/state/applications_provider.dart';
-import 'package:dreamjob/auth/data/models.dart';
-import 'package:dreamjob/auth/state/auth_provider.dart';
-import 'package:dreamjob/swipes/state/swipes_provider.dart';
-import 'package:dreamjob/vacancies/data/models.dart';
-import 'package:dreamjob/vacancies/screens/candidate_liked_jobs_screen.dart';
-import 'package:dreamjob/vacancies/screens/job_detail_screen.dart';
+import 'package:dreamjob/features/applications/domain/entities/application.dart';
+import 'package:dreamjob/features/applications/presentation/providers/applications_provider.dart';
+import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
+import 'package:dreamjob/features/swipes/presentation/providers/swipes_provider.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
+import 'package:dreamjob/features/vacancies/presentation/screens/candidate_liked_jobs_screen.dart';
+import 'package:dreamjob/features/vacancies/presentation/screens/job_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +13,7 @@ import 'fakes/fake_applications_repository.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const empA = CompanyProfile(
@@ -76,8 +77,8 @@ void main() {
         );
       fakeAppsRepo = FakeApplicationsRepository();
       fakeSwipesRepo = FakeSwipesRepository();
-      appsProvider = ApplicationsProvider(repository: fakeAppsRepo);
-      swipesProvider = SwipesProvider(
+      appsProvider = buildApplicationsProvider(repository: fakeAppsRepo);
+      swipesProvider = buildSwipesProvider(
         swipesRepository: fakeSwipesRepo,
         vacanciesRepository: FakeVacanciesRepository(
           vacantesIniciales: [vacRev, vacMatch, vacClosed],

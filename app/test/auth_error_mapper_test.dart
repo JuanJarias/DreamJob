@@ -1,4 +1,4 @@
-import 'package:dreamjob/auth/data/auth_error_mapper.dart';
+import 'package:dreamjob/core/error/auth_error_mapper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 

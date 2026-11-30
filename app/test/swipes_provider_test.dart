@@ -1,11 +1,11 @@
-import 'package:dreamjob/auth/data/models.dart';
-import 'package:dreamjob/swipes/data/models.dart';
-import 'package:dreamjob/swipes/state/swipes_provider.dart';
-import 'package:dreamjob/vacancies/data/affinity.dart';
-import 'package:dreamjob/vacancies/data/models.dart';
+import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
+import 'package:dreamjob/features/swipes/domain/entities/swipe.dart';
+import 'package:dreamjob/features/vacancies/domain/services/affinity_calculator.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const techFlutter =
@@ -100,7 +100,7 @@ void main() {
         vacantesIniciales: [vacBajaAfinidad, vacPausada, vacAltaAfinidad],
       );
       final swipeRepo = FakeSwipesRepository();
-      final provider = SwipesProvider(
+      final provider = buildSwipesProvider(
         swipesRepository: swipeRepo,
         vacanciesRepository: vacRepo,
       );
@@ -123,7 +123,7 @@ void main() {
         vacantesIniciales: [vacAltaAfinidad, vacBajaAfinidad],
       );
       final swipeRepo = FakeSwipesRepository();
-      final provider = SwipesProvider(
+      final provider = buildSwipesProvider(
         swipesRepository: swipeRepo,
         vacanciesRepository: vacRepo,
       );

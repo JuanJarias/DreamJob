@@ -1,6 +1,7 @@
-import 'package:dreamjob/auth/state/auth_provider.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'fakes/fake_auth_repository.dart';
+import 'helpers/providers.dart';
 
 void main() {
   group('AuthProvider Profile Editing Unit Tests', () {
@@ -9,7 +10,7 @@ void main() {
 
     setUp(() async {
       repository = FakeAuthRepository();
-      provider = AuthProvider(repository: repository);
+      provider = buildAuthProvider(repository: repository);
     });
 
     test(

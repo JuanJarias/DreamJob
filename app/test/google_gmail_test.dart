@@ -1,15 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dreamjob/auth/data/models.dart';
-import 'package:dreamjob/auth/screens/complete_google_signup_screen.dart';
-import 'package:dreamjob/auth/screens/login_screen.dart';
-import 'package:dreamjob/auth/state/auth_provider.dart';
-import 'package:dreamjob/gmail/data/gmail_repository.dart';
-import 'package:dreamjob/gmail/data/models.dart';
-import 'package:dreamjob/gmail/data/otp_extractor.dart';
-import 'package:dreamjob/gmail/screens/verification_codes_screen.dart';
-import 'package:dreamjob/gmail/state/verification_codes_provider.dart';
+import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
+import 'package:dreamjob/features/auth/presentation/screens/complete_google_signup_screen.dart';
+import 'package:dreamjob/features/auth/presentation/screens/login_screen.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
+import 'package:dreamjob/features/gmail/data/datasources/gmail_remote_data_source.dart';
+import 'package:dreamjob/features/gmail/data/gmail_api_exception.dart';
+import 'package:dreamjob/features/gmail/domain/entities/verification_email.dart';
+import 'package:dreamjob/features/gmail/domain/services/otp_extractor.dart';
+import 'package:dreamjob/features/gmail/presentation/screens/verification_codes_screen.dart';
+import 'package:dreamjob/features/gmail/presentation/providers/verification_codes_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +18,7 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'fakes/fake_auth_repository.dart';
+import 'helpers/providers.dart';
 
 /// Emits the Supabase events that follow the Google consent screen.
 class GoogleFakeAuthRepository extends FakeAuthRepository {
@@ -65,7 +67,7 @@ class GoogleFakeAuthRepository extends FakeAuthRepository {
   }
 }
 
-class FakeGmailRepository implements GmailRepository {
+class FakeGmailRepository implements GmailRemoteDataSource {
   FakeGmailRepository(this.result);
 
   final List<VerificationEmail> result;
@@ -117,7 +119,7 @@ void main() {
     });
   });
 
-  group('#51 HttpGmailRepository', () {
+  group('#51 GmailRemoteDataSourceImpl', () {
     test('Reads metadata and keeps only messages with a code', () async {
       final requests = <Uri>[];
       final client = MockClient((request) async {
@@ -174,7 +176,7 @@ void main() {
         );
       });
 
-      final repo = HttpGmailRepository(client: client);
+      final repo = GmailRemoteDataSourceImpl(client: client);
       final codes = await repo.fetchRecentVerificationCodes(
         'google-access-token',
       );
@@ -184,13 +186,13 @@ void main() {
       expect(codes.last.sender, 'Computrabajo');
       expect(
         requests.first.queryParameters['q'],
-        HttpGmailRepository.searchQuery,
+        GmailRemoteDataSourceImpl.searchQuery,
       );
       expect(requests.length, 4);
     });
 
     test('Turns an expired token into an unauthorized error', () async {
-      final repo = HttpGmailRepository(
+      final repo = GmailRemoteDataSourceImpl(
         client: MockClient((_) async => http.Response('expired', 401)),
       );
       expect(
@@ -208,7 +210,7 @@ void main() {
 
   group('#51 VerificationCodesProvider', () {
     test('Asks to connect Google when there is no token', () async {
-      final provider = VerificationCodesProvider(
+      final provider = buildVerificationCodesProvider(
         repository: FakeGmailRepository(const []),
       );
       await provider.load(null);
@@ -216,8 +218,8 @@ void main() {
     });
 
     test('Asks to reconnect when Gmail rejects the token', () async {
-      final provider = VerificationCodesProvider(
-        repository: HttpGmailRepository(
+      final provider = buildVerificationCodesProvider(
+        repository: GmailRemoteDataSourceImpl(
           client: MockClient((_) async => http.Response('denied', 403)),
         ),
       );
@@ -230,7 +232,7 @@ void main() {
   group('#51 AuthProvider with Google', () {
     test('A new Google account must complete the candidate profile', () async {
       final repo = GoogleFakeAuthRepository();
-      final auth = AuthProvider(repository: repo);
+      final auth = buildAuthProvider(repository: repo);
       await _settle();
 
       expect(await auth.signInWithGoogle(), isTrue);
@@ -264,7 +266,7 @@ void main() {
         'ciudad': 'Cali',
         'fecha_nacimiento': '2001-03-04',
       });
-      final auth = AuthProvider(repository: repo);
+      final auth = buildAuthProvider(repository: repo);
       await _settle();
 
       await auth.signInWithGoogle();
@@ -281,7 +283,7 @@ void main() {
     testWidgets('Login with Google opens the profile completion step', (
       tester,
     ) async {
-      final auth = AuthProvider(repository: GoogleFakeAuthRepository());
+      final auth = buildAuthProvider(repository: GoogleFakeAuthRepository());
       await tester.pumpWidget(
         ChangeNotifierProvider<AuthProvider>.value(
           value: auth,
@@ -331,7 +333,7 @@ void main() {
       tester,
     ) async {
       final repo = GoogleFakeAuthRepository();
-      final auth = AuthProvider(repository: repo);
+      final auth = buildAuthProvider(repository: repo);
       final gmail = FakeGmailRepository([
         VerificationEmail(
           id: 'm1',
@@ -341,7 +343,7 @@ void main() {
           receivedAt: DateTime(2026, 11, 29, 9, 15),
         ),
       ]);
-      final codes = VerificationCodesProvider(repository: gmail);
+      final codes = buildVerificationCodesProvider(repository: gmail);
 
       await tester.pumpWidget(
         MultiProvider(
