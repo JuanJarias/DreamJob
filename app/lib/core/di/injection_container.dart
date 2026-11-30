@@ -1,4 +1,9 @@
 import 'package:get_it/get_it.dart';
+import '../../features/notifications/data/datasources/push_messaging_data_source.dart';
+import '../../features/notifications/data/datasources/push_token_remote_data_source.dart';
+import '../../features/notifications/data/repositories/push_repository_impl.dart';
+import '../../features/notifications/domain/repositories/push_repository.dart';
+import '../../features/notifications/domain/usecases/register_push_device_usecase.dart';
 import '../../features/career_agent/data/datasources/form_automation_remote_data_source.dart';
 import '../../features/career_agent/data/repositories/form_automation_repository_impl.dart';
 import '../../features/career_agent/domain/repositories/form_automation_repository.dart';
@@ -137,7 +142,7 @@ void initDependencies() {
   sl.registerLazySingleton(() => SaveUserRoleUseCase(sl()));
   sl.registerLazySingleton(() => SignInUseCase(sl()));
   sl.registerLazySingleton(() => SignInWithGoogleUseCase(sl()));
-  sl.registerLazySingleton(() => SignOutUseCase(sl()));
+  sl.registerLazySingleton(() => SignOutUseCase(sl(), sl()));
   sl.registerLazySingleton(() => SignUpUseCase(sl()));
   sl.registerLazySingleton(() => UpdateCandidatePreferencesUseCase(sl()));
   sl.registerLazySingleton(() => UpdateCandidateProfileUseCase(sl()));
@@ -207,6 +212,16 @@ void initDependencies() {
   sl.registerLazySingleton(() => ScheduleInterviewUseCase(sl()));
 
   // Notifications
+  sl.registerLazySingleton<PushMessagingDataSource>(
+    () => PushMessagingDataSourceImpl(),
+  );
+  sl.registerLazySingleton<PushTokenRemoteDataSource>(
+    () => PushTokenRemoteDataSourceImpl(),
+  );
+  sl.registerLazySingleton<PushRepository>(
+    () => PushRepositoryImpl(sl(), sl()),
+  );
+  sl.registerLazySingleton(() => RegisterPushDeviceUseCase(sl()));
   sl.registerLazySingleton<NotificationsRemoteDataSource>(
     () => NotificationsRemoteDataSourceImpl(),
   );
@@ -326,6 +341,7 @@ void initDependencies() {
       getNotifications: sl(),
       markNotificationAsRead: sl(),
       markAllNotificationsAsRead: sl(),
+      registerPushDevice: sl(),
     ),
   );
   sl.registerFactory(

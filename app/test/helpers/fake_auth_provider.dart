@@ -21,6 +21,7 @@ import 'package:dreamjob/features/auth/domain/usecases/update_recruiter_profile_
 import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
 import 'package:dreamjob/features/vacancies/domain/entities/technology.dart';
 import '../fakes/fake_auth_repository.dart';
+import 'providers.dart';
 
 class FakeAuthProvider extends AuthProvider {
   FakeAuthProvider({AuthRemoteDataSource? repository})
@@ -32,7 +33,7 @@ class FakeAuthProvider extends AuthProvider {
         watchAuthChanges: WatchAuthChangesUseCase(auth),
         signIn: SignInUseCase(auth),
         signUp: SignUpUseCase(auth),
-        signOut: SignOutUseCase(auth),
+        signOut: SignOutUseCase(auth, buildFakePush()),
         signInWithGoogle: SignInWithGoogleUseCase(auth),
         connectGoogleAccount: ConnectGoogleAccountUseCase(auth),
         findCandidateProfile: FindCandidateProfileUseCase(auth),

@@ -32,6 +32,7 @@ import 'features/profile/presentation/screens/candidate_preferences_screen.dart'
 import 'features/profile/presentation/screens/edit_profile_screen.dart';
 import 'features/profile/presentation/screens/profile_summary_screen.dart';
 import 'features/swipes/presentation/providers/swipes_provider.dart';
+import 'core/config/firebase_options.dart';
 import 'core/di/injection_container.dart';
 import 'core/presentation/theme.dart';
 import 'features/vacancies/domain/entities/vacancy.dart';
@@ -44,6 +45,7 @@ Future<void> main() async {
     url: const String.fromEnvironment('SUPABASE_URL'),
     publishableKey: const String.fromEnvironment('SUPABASE_ANON_KEY'),
   );
+  await initFirebase();
   initDependencies();
   runApp(const DreamJobApp());
 }

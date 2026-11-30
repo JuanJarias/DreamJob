@@ -7,6 +7,7 @@ import '../../domain/usecases/watch_incoming_notifications_usecase.dart';
 import '../../domain/usecases/get_notifications_usecase.dart';
 import '../../domain/usecases/mark_notification_as_read_usecase.dart';
 import '../../domain/usecases/mark_all_notifications_as_read_usecase.dart';
+import '../../domain/usecases/register_push_device_usecase.dart';
 
 class NotificationsProvider extends ChangeNotifier {
   NotificationsProvider({
@@ -14,12 +15,14 @@ class NotificationsProvider extends ChangeNotifier {
     required this._getNotifications,
     required this._markNotificationAsRead,
     required this._markAllNotificationsAsRead,
+    required this._registerPushDevice,
   });
 
   final WatchIncomingNotificationsUseCase _watchIncomingNotifications;
   final GetNotificationsUseCase _getNotifications;
   final MarkNotificationAsReadUseCase _markNotificationAsRead;
   final MarkAllNotificationsAsReadUseCase _markAllNotificationsAsRead;
+  final RegisterPushDeviceUseCase _registerPushDevice;
   final StreamController<AppNotification> _incoming =
       StreamController<AppNotification>.broadcast();
 
@@ -47,6 +50,9 @@ class NotificationsProvider extends ChangeNotifier {
     _subscription = _watchIncomingNotifications(
       userId,
     ).listen(_onIncoming, onError: (Object _) {});
+    // Push is a bonus on top of the in-app alerts: if the user denies it or
+    // the device has no Google services, the app keeps working.
+    unawaited(_registerPushDevice().catchError((Object _) {}));
     await refresh();
   }
 
