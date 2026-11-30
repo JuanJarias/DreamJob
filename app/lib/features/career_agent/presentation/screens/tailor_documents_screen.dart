@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -14,7 +15,15 @@ import '../providers/documents_agent_provider.dart';
 class TailorDocumentsScreen extends StatefulWidget {
   final Vacancy vacancy;
 
-  const TailorDocumentsScreen({super.key, required this.vacancy});
+  /// Returns the bytes of the resume the candidate picks, or null when they
+  /// cancel. Tests replace the system file picker through it.
+  final Future<List<int>?> Function() pickResumeFile;
+
+  const TailorDocumentsScreen({
+    super.key,
+    required this.vacancy,
+    this.pickResumeFile = pickResumeFromDevice,
+  });
 
   @override
   State<TailorDocumentsScreen> createState() => _TailorDocumentsScreenState();
@@ -59,6 +68,19 @@ class _TailorDocumentsScreenState extends State<TailorDocumentsScreen> {
       text: _resumeController.text,
     );
     if (ok && mounted) setState(() => _editingResume = false);
+  }
+
+  Future<void> _uploadResume() async {
+    final bytes = await widget.pickResumeFile();
+    if (bytes == null || !mounted) return;
+    final text = await context.read<DocumentsAgentProvider>().readResumeFile(
+      bytes,
+    );
+    if (text == null || !mounted) return;
+    setState(() {
+      _resumeController.text = text;
+      _editingResume = true;
+    });
   }
 
   Future<void> _tailor() async {
@@ -266,6 +288,27 @@ class _TailorDocumentsScreenState extends State<TailorDocumentsScreen> {
           ),
           const SizedBox(height: 8),
           if (_editingResume) ...[
+            OutlinedButton.icon(
+              key: const Key('btn_upload_resume'),
+              onPressed: agent.readingFile ? null : _uploadResume,
+              icon: agent.readingFile
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.upload_file_rounded),
+              label: Text(
+                agent.readingFile
+                    ? 'Leyendo el archivo...'
+                    : 'Subir PDF o Word (.docx)',
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Lo convertimos a texto para que lo revises antes de guardarlo.',
+              style: TextStyle(color: DjColors.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
             TextField(
               key: const Key('field_base_resume'),
               controller: _resumeController,
@@ -274,7 +317,7 @@ class _TailorDocumentsScreenState extends State<TailorDocumentsScreen> {
               maxLength: maxBaseResumeLength,
               decoration: InputDecoration(
                 hintText:
-                    'Pega aquí el texto de tu hoja de vida: perfil, experiencia, educación y habilidades.',
+                    'O pega aquí el texto de tu hoja de vida: perfil, experiencia, educación y habilidades.',
                 filled: true,
                 fillColor: DjColors.wash,
                 border: OutlineInputBorder(
@@ -440,4 +483,13 @@ class _WarningBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens the system picker limited to PDF and Word files.
+Future<List<int>?> pickResumeFromDevice() async {
+  final file = await FilePicker.pickFile(
+    type: FileType.custom,
+    allowedExtensions: const ['pdf', 'docx'],
+  );
+  return file?.readAsBytes();
 }

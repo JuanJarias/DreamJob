@@ -4,6 +4,7 @@ import 'package:dreamjob/features/notifications/domain/usecases/register_push_de
 import '../fakes/fake_push.dart';
 import 'package:dreamjob/features/career_agent/data/datasources/form_automation_remote_data_source.dart';
 import 'package:dreamjob/features/career_agent/data/repositories/form_automation_repository_impl.dart';
+import 'package:dreamjob/features/career_agent/domain/usecases/extract_resume_text_usecase.dart';
 import 'package:dreamjob/features/career_agent/domain/usecases/fill_external_form_usecase.dart';
 import 'package:dreamjob/features/career_agent/domain/usecases/read_external_form_usecase.dart';
 import 'package:dreamjob/features/career_agent/presentation/providers/form_automation_provider.dart';
@@ -144,6 +145,7 @@ DocumentsAgentProvider buildDocumentsAgentProvider({
   return DocumentsAgentProvider(
     getBaseResume: GetBaseResumeUseCase(careerAgent),
     saveBaseResume: SaveBaseResumeUseCase(careerAgent),
+    extractResumeText: ExtractResumeTextUseCase(careerAgent),
     tailorDocuments: TailorDocumentsUseCase(careerAgent),
     saveTailoredDocuments: SaveTailoredDocumentsUseCase(careerAgent),
     logAtsAction: LogAtsActionUseCase(careerAgent),

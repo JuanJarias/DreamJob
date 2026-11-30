@@ -34,6 +34,14 @@ class CareerAgentRepositoryImpl implements CareerAgentRepository {
   }
 
   @override
+  Future<String> extractResumeText(List<int> bytes) {
+    return guardFailure(
+      () => _dataSource.extractResumeText(bytes),
+      describeAgentError,
+    );
+  }
+
+  @override
   Future<void> saveTailoredDocuments({
     required String userId,
     required String vacancyId,

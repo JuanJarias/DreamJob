@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/entities/career_agent.dart';
 import '../career_agent_exception.dart';
@@ -9,6 +11,9 @@ abstract class CareerAgentRemoteDataSource {
   Future<void> saveBaseResume({required String userId, required String text});
 
   Future<TailoredDocuments> tailorDocuments(String vacancyId);
+
+  /// Plain text of an uploaded PDF or .docx resume.
+  Future<String> extractResumeText(List<int> bytes);
 
   Future<void> saveTailoredDocuments({
     required String userId,
@@ -107,6 +112,15 @@ class CareerAgentRemoteDataSourceImpl implements CareerAgentRemoteDataSource {
       'vacancy_id': vacancyId,
     });
     return TailoredDocumentsModel.fromMap(data);
+  }
+
+  @override
+  Future<String> extractResumeText(List<int> bytes) async {
+    final data = await _invoke({
+      'action': 'extract_resume',
+      'file_base64': base64Encode(bytes),
+    });
+    return data['text'] as String? ?? '';
   }
 
   @override

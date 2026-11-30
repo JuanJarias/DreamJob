@@ -35,6 +35,18 @@ class FakeCareerAgentRepository implements CareerAgentRemoteDataSource {
     baseResume = text;
   }
 
+  String extractedResume = 'Hoja de vida leída del archivo';
+  Exception? extractError;
+  List<int>? lastUploadedBytes;
+
+  @override
+  Future<String> extractResumeText(List<int> bytes) async {
+    lastUploadedBytes = bytes;
+    final error = extractError;
+    if (error != null) throw error;
+    return extractedResume;
+  }
+
   @override
   Future<TailoredDocuments> tailorDocuments(String vacancyId) async {
     final error = tailorError;

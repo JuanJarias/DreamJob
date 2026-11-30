@@ -332,6 +332,53 @@ void main() {
       );
     });
 
+    testWidgets('Fills the base resume from an uploaded file', (tester) async {
+      repo.extractedResume = 'Ana Pérez\nDesarrolladora Flutter';
+      await tester.pumpWidget(
+        wrap(
+          TailorDocumentsScreen(
+            vacancy: vacancy,
+            pickResumeFile: () async => [0x25, 0x50, 0x44, 0x46],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('btn_upload_resume')));
+      await tester.pumpAndSettle();
+
+      expect(repo.lastUploadedBytes, [0x25, 0x50, 0x44, 0x46]);
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('field_base_resume')),
+      );
+      expect(field.controller!.text, 'Ana Pérez\nDesarrolladora Flutter');
+      // Nothing is saved until the candidate reviews the text.
+      expect(repo.baseResume, isNull);
+    });
+
+    testWidgets('Shows the server message when the file cannot be read', (
+      tester,
+    ) async {
+      repo.extractError = Exception('unreadable');
+      await tester.pumpWidget(
+        wrap(
+          TailorDocumentsScreen(
+            vacancy: vacancy,
+            pickResumeFile: () async => [1, 2, 3],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('btn_upload_resume')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('No pudimos leer el archivo, intenta con otro'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets(
       'Drafts form answers, records the submission and shows the log',
       (tester) async {
