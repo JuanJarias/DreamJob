@@ -172,9 +172,7 @@ class _DeckScreenState extends State<DeckScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: _buildBody(swipes, deck, candidate),
-      ),
+      body: SafeArea(child: _buildBody(swipes, deck, candidate)),
     );
   }
 
@@ -341,11 +339,15 @@ class _DeckScreenState extends State<DeckScreen> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const Text(
-                'Toca la tarjeta para ver el detalle',
-                style: TextStyle(
-                  color: DjColors.muted,
-                  fontSize: 12,
+              const SizedBox(width: 12),
+              // Shrinks first on narrow screens or large font sizes.
+              const Flexible(
+                child: Text(
+                  'Toca la tarjeta para ver el detalle',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(color: DjColors.muted, fontSize: 12),
                 ),
               ),
             ],
@@ -369,10 +371,7 @@ class _DeckScreenState extends State<DeckScreen> {
                   angle: (_dragDx / 600).clamp(-0.18, 0.18),
                   child: Stack(
                     children: [
-                      _DeckVacancyCard(
-                        vacante: topVacante,
-                        affinity: affinity,
-                      ),
+                      _DeckVacancyCard(vacante: topVacante, affinity: affinity),
                       if (_dragDx > 24)
                         Positioned(
                           top: 20,
@@ -411,8 +410,9 @@ class _DeckScreenState extends State<DeckScreen> {
                 label: 'Deshacer',
                 color: DjColors.amberInk,
                 bg: DjColors.amberBg,
-                onPressed:
-                    (swipes.canUndo && !swipes.submitting) ? _handleUndo : null,
+                onPressed: (swipes.canUndo && !swipes.submitting)
+                    ? _handleUndo
+                    : null,
               ),
               _DeckActionButton(
                 key: const Key('btn_deck_skip'),
@@ -423,10 +423,7 @@ class _DeckScreenState extends State<DeckScreen> {
                 size: 62,
                 onPressed: swipes.submitting
                     ? null
-                    : () => _handleSwipe(
-                          topVacante,
-                          SwipeDirections.izquierda,
-                        ),
+                    : () => _handleSwipe(topVacante, SwipeDirections.izquierda),
               ),
               _DeckActionButton(
                 key: const Key('btn_deck_apply'),
@@ -437,10 +434,7 @@ class _DeckScreenState extends State<DeckScreen> {
                 size: 62,
                 onPressed: swipes.submitting
                     ? null
-                    : () => _handleSwipe(
-                          topVacante,
-                          SwipeDirections.derecha,
-                        ),
+                    : () => _handleSwipe(topVacante, SwipeDirections.derecha),
               ),
             ],
           ),
@@ -454,15 +448,13 @@ class _DeckVacancyCard extends StatelessWidget {
   final Vacancy vacante;
   final VacancyAffinity affinity;
 
-  const _DeckVacancyCard({
-    required this.vacante,
-    required this.affinity,
-  });
+  const _DeckVacancyCard({required this.vacante, required this.affinity});
 
   @override
   Widget build(BuildContext context) {
     final empresaNombre = vacante.empresa?.nombre ?? 'Empresa verificada';
-    final empresaMono = vacante.empresa?.monograma ??
+    final empresaMono =
+        vacante.empresa?.monograma ??
         (empresaNombre.isNotEmpty ? empresaNombre[0].toUpperCase() : 'E');
 
     return DjCard(
