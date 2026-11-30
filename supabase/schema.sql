@@ -944,6 +944,123 @@ end;
 $$;
 
 -- ============================================================================
+-- Post-MVP #54: Push notifications through Firebase Cloud Messaging
+-- ============================================================================
+
+-- One row per device. The token is the key, so a phone that signs in with
+-- another account moves to that account instead of receiving both.
+create table if not exists public.dispositivos_push (
+  token text primary key check (char_length(token) between 20 and 4096),
+  usuario_id uuid not null references auth.users(id) on delete cascade,
+  plataforma text not null default 'android'
+    check (plataforma in ('android', 'ios', 'web')),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists dispositivos_push_usuario_idx
+  on public.dispositivos_push (usuario_id);
+
+alter table public.dispositivos_push enable row level security;
+
+-- Devices are written only through the functions below.
+revoke insert, update, delete on public.dispositivos_push from authenticated;
+
+drop policy if exists "dispositivos_push_select_propio" on public.dispositivos_push;
+create policy "dispositivos_push_select_propio" on public.dispositivos_push
+  for select to authenticated using (usuario_id = auth.uid());
+
+create or replace function public.registrar_dispositivo_push(
+  p_token text,
+  p_plataforma text default 'android'
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'No autenticado';
+  end if;
+  insert into public.dispositivos_push (token, usuario_id, plataforma, updated_at)
+  values (p_token, auth.uid(), coalesce(p_plataforma, 'android'), now())
+  on conflict (token) do update
+    set usuario_id = excluded.usuario_id,
+        plataforma = excluded.plataforma,
+        updated_at = now();
+end;
+$$;
+
+create or replace function public.eliminar_dispositivo_push(p_token text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.dispositivos_push
+  where token = p_token and usuario_id = auth.uid();
+end;
+$$;
+
+revoke all on function public.registrar_dispositivo_push(text, text) from public;
+revoke all on function public.eliminar_dispositivo_push(text) from public;
+grant execute on function public.registrar_dispositivo_push(text, text) to authenticated;
+grant execute on function public.eliminar_dispositivo_push(text) to authenticated;
+
+-- Each new notification is also sent as a push by the send-push Edge
+-- Function. Its URL and shared secret live in Supabase Vault
+-- (push_function_url and push_webhook_secret); without them nothing is sent
+-- and the in-app notification still works.
+create or replace function public.enviar_push_notificacion()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_url text;
+  v_secret text;
+begin
+  select decrypted_secret into v_url
+  from vault.decrypted_secrets where name = 'push_function_url';
+  select decrypted_secret into v_secret
+  from vault.decrypted_secrets where name = 'push_webhook_secret';
+  if v_url is null or v_secret is null then
+    return new;
+  end if;
+  perform net.http_post(
+    url := v_url,
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-push-secret', v_secret
+    ),
+    body := jsonb_build_object('notification_id', new.id)
+  );
+  return new;
+exception when others then
+  raise warning 'Push not sent for notification %: %', new.id, sqlerrm;
+  return new;
+end;
+$$;
+
+revoke all on function public.enviar_push_notificacion() from public;
+
+-- pg_net and Vault only exist on Supabase, so plain Postgres (CI) skips it.
+do $$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_net')
+     and exists (select 1 from pg_namespace where nspname = 'vault') then
+    create extension if not exists pg_net;
+    drop trigger if exists trg_notificaciones_push on public.notificaciones;
+    create trigger trg_notificaciones_push
+      after insert on public.notificaciones
+      for each row execute function public.enviar_push_notificacion();
+  end if;
+end;
+$$;
+
+-- ============================================================================
 -- Post-MVP #52 and #53: AI career agent (tailored documents, form answers and
 -- auditable ATS log)
 -- ============================================================================

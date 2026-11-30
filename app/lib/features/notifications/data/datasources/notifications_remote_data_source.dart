@@ -16,7 +16,8 @@ abstract class NotificationsRemoteDataSource {
   Stream<AppNotification> watchIncoming(String userId);
 }
 
-class NotificationsRemoteDataSourceImpl implements NotificationsRemoteDataSource {
+class NotificationsRemoteDataSourceImpl
+    implements NotificationsRemoteDataSource {
   NotificationsRemoteDataSourceImpl({SupabaseClient? client})
     : _providedClient = client;
 
@@ -34,7 +35,9 @@ class NotificationsRemoteDataSourceImpl implements NotificationsRemoteDataSource
         .limit(50);
 
     return (response as List<dynamic>)
-        .map((item) => AppNotificationModel.fromMap(item as Map<String, dynamic>))
+        .map(
+          (item) => AppNotificationModel.fromMap(item as Map<String, dynamic>),
+        )
         .toList();
   }
 
@@ -74,7 +77,9 @@ class NotificationsRemoteDataSourceImpl implements NotificationsRemoteDataSource
                   value: userId,
                 ),
                 callback: (payload) {
-                  controller.add(AppNotificationModel.fromMap(payload.newRecord));
+                  controller.add(
+                    AppNotificationModel.fromMap(payload.newRecord),
+                  );
                 },
               )
               .subscribe();

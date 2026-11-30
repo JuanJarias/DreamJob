@@ -483,6 +483,50 @@ begin
 end;
 $$;
 
+-- Post-MVP #54: push devices are private and written only through the RPCs
+do $$
+declare
+  v_count integer;
+begin
+  perform public.registrar_dispositivo_push('token-del-telefono-compartido-123', 'android');
+  assert (select count(*) from public.dispositivos_push) = 1,
+    'The recruiter must see the device they just registered';
+
+  begin
+    insert into public.dispositivos_push (token, usuario_id)
+    values ('token-insertado-a-mano-0000000000', auth.uid());
+    raise exception 'A user can insert devices without the RPC';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$$;
+
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000002';
+
+do $$
+begin
+  assert (select count(*) from public.dispositivos_push) = 0,
+    'A user can read push devices of another account';
+
+  perform public.eliminar_dispositivo_push('token-del-telefono-compartido-123');
+
+  -- Signing in on the same phone moves the token to the new account.
+  perform public.registrar_dispositivo_push('token-del-telefono-compartido-123', 'android');
+  assert (select count(*) from public.dispositivos_push) = 1,
+    'The candidate must own the shared phone after signing in on it';
+end;
+$$;
+
+set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000001';
+
+do $$
+begin
+  assert (select count(*) from public.dispositivos_push) = 0,
+    'The previous owner must stop receiving pushes on the shared phone';
+end;
+$$;
+
 -- Post-MVP #52 and #53: agent documents, frequent answers and the append-only ATS log
 set local request.jwt.claim.sub = '10000000-0000-0000-0000-000000000002';
 
