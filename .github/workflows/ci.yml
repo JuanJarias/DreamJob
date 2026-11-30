@@ -43,3 +43,17 @@ jobs:
           -f supabase/tests/bootstrap.sql
           -f supabase/schema.sql
           -f supabase/tests/rls.sql
+
+  form-filler:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/form-filler
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
