@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dreamjob/auth/data/models.dart';
-import 'package:dreamjob/auth/screens/complete_google_signup_screen.dart';
-import 'package:dreamjob/auth/screens/login_screen.dart';
-import 'package:dreamjob/auth/state/auth_provider.dart';
-import 'package:dreamjob/gmail/data/gmail_repository.dart';
-import 'package:dreamjob/gmail/data/models.dart';
-import 'package:dreamjob/gmail/data/otp_extractor.dart';
-import 'package:dreamjob/gmail/screens/verification_codes_screen.dart';
-import 'package:dreamjob/gmail/state/verification_codes_provider.dart';
+import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
+import 'package:dreamjob/features/auth/presentation/screens/complete_google_signup_screen.dart';
+import 'package:dreamjob/features/auth/presentation/screens/login_screen.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
+import 'package:dreamjob/features/gmail/data/datasources/gmail_remote_data_source.dart';
+import 'package:dreamjob/features/gmail/domain/entities/verification_email.dart';
+import 'package:dreamjob/features/gmail/domain/services/otp_extractor.dart';
+import 'package:dreamjob/features/gmail/presentation/screens/verification_codes_screen.dart';
+import 'package:dreamjob/features/gmail/presentation/providers/verification_codes_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

@@ -1,8 +1,8 @@
-import 'package:dreamjob/applications/data/models.dart';
-import 'package:dreamjob/auth/data/models.dart';
-import 'package:dreamjob/interviews/data/models.dart';
-import 'package:dreamjob/interviews/state/interviews_provider.dart';
-import 'package:dreamjob/vacancies/data/models.dart';
+import 'package:dreamjob/features/applications/domain/entities/application.dart';
+import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
+import 'package:dreamjob/features/interviews/domain/entities/interview.dart';
+import 'package:dreamjob/features/interviews/presentation/providers/interviews_provider.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'fakes/fake_applications_repository.dart';
 import 'fakes/fake_interviews_repository.dart';

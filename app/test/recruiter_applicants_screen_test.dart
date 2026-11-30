@@ -1,9 +1,9 @@
-import 'package:dreamjob/applications/data/models.dart';
-import 'package:dreamjob/applications/screens/recruiter_applicants_screen.dart';
-import 'package:dreamjob/applications/state/applications_provider.dart';
-import 'package:dreamjob/auth/data/models.dart';
-import 'package:dreamjob/auth/state/auth_provider.dart';
-import 'package:dreamjob/vacancies/data/models.dart';
+import 'package:dreamjob/features/applications/domain/entities/application.dart';
+import 'package:dreamjob/features/applications/presentation/screens/recruiter_applicants_screen.dart';
+import 'package:dreamjob/features/applications/presentation/providers/applications_provider.dart';
+import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';

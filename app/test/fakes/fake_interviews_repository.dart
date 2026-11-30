@@ -1,8 +1,8 @@
-import 'package:dreamjob/applications/data/models.dart';
-import 'package:dreamjob/auth/data/models.dart';
-import 'package:dreamjob/interviews/data/interviews_repository.dart';
-import 'package:dreamjob/interviews/data/models.dart';
-import 'package:dreamjob/vacancies/data/models.dart';
+import 'package:dreamjob/features/applications/domain/entities/application.dart';
+import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
+import 'package:dreamjob/features/interviews/data/datasources/interviews_remote_data_source.dart';
+import 'package:dreamjob/features/interviews/domain/entities/interview.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 import 'fake_applications_repository.dart';
 
 /// Implementación en memoria de [InterviewsRepository] para pruebas unitarias y de widgets.

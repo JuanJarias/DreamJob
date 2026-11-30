@@ -1,4 +1,4 @@
-import 'package:dreamjob/auth/data/auth_repository.dart';
+import 'package:dreamjob/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class FakeAuthRepository implements AuthRepository {

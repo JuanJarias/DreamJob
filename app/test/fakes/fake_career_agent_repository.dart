@@ -1,5 +1,5 @@
-import 'package:dreamjob/career_agent/data/career_agent_repository.dart';
-import 'package:dreamjob/career_agent/data/models.dart';
+import 'package:dreamjob/features/career_agent/data/datasources/career_agent_remote_data_source.dart';
+import 'package:dreamjob/features/career_agent/domain/entities/career_agent.dart';
 
 class FakeCareerAgentRepository implements CareerAgentRepository {
   FakeCareerAgentRepository({

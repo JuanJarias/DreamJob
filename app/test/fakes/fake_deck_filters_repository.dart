@@ -1,5 +1,5 @@
-import 'package:dreamjob/deck_filters/data/deck_filters_repository.dart';
-import 'package:dreamjob/deck_filters/data/models.dart';
+import 'package:dreamjob/features/deck_filters/data/datasources/deck_filters_remote_data_source.dart';
+import 'package:dreamjob/features/deck_filters/domain/entities/deck_filters.dart';
 
 class FakeDeckFiltersRepository implements DeckFiltersRepository {
   FakeDeckFiltersRepository({

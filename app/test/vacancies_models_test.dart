@@ -1,4 +1,4 @@
-import 'package:dreamjob/vacancies/data/models.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

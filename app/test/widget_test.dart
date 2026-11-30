@@ -1,7 +1,7 @@
-import 'package:dreamjob/auth/state/auth_provider.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
 import 'package:dreamjob/main.dart';
-import 'package:dreamjob/swipes/state/swipes_provider.dart';
-import 'package:dreamjob/vacancies/state/vacancies_provider.dart';
+import 'package:dreamjob/features/swipes/presentation/providers/swipes_provider.dart';
+import 'package:dreamjob/features/vacancies/presentation/providers/vacancies_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'fakes/fake_auth_repository.dart';

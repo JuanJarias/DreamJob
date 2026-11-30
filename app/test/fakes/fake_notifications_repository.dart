@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:dreamjob/notifications/data/models.dart';
-import 'package:dreamjob/notifications/data/notifications_repository.dart';
+import 'package:dreamjob/features/notifications/domain/entities/app_notification.dart';
+import 'package:dreamjob/features/notifications/data/datasources/notifications_remote_data_source.dart';
 
 class FakeNotificationsRepository implements NotificationsRepository {
   FakeNotificationsRepository({List<AppNotification>? initial})

@@ -1,8 +1,8 @@
-import 'package:dreamjob/notifications/data/models.dart';
-import 'package:dreamjob/notifications/screens/notifications_screen.dart';
-import 'package:dreamjob/notifications/state/notifications_provider.dart';
-import 'package:dreamjob/notifications/widgets/notifications_bell.dart';
-import 'package:dreamjob/notifications/widgets/notifications_scope.dart';
+import 'package:dreamjob/features/notifications/domain/entities/app_notification.dart';
+import 'package:dreamjob/features/notifications/presentation/screens/notifications_screen.dart';
+import 'package:dreamjob/features/notifications/presentation/providers/notifications_provider.dart';
+import 'package:dreamjob/features/notifications/presentation/widgets/notifications_bell.dart';
+import 'package:dreamjob/features/notifications/presentation/widgets/notifications_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';

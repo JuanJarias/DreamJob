@@ -1,5 +1,5 @@
-import 'package:dreamjob/vacancies/data/models.dart';
-import 'package:dreamjob/vacancies/data/vacancies_repository.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
+import 'package:dreamjob/features/vacancies/data/datasources/vacancies_remote_data_source.dart';
 
 /// Implementación en memoria de [VacanciesRepository] para pruebas unitarias y de widgets.
 class FakeVacanciesRepository implements VacanciesRepository {

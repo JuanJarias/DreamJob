@@ -1,7 +1,7 @@
-import 'package:dreamjob/auth/data/auth_repository.dart';
-import 'package:dreamjob/auth/data/models.dart';
-import 'package:dreamjob/auth/state/auth_provider.dart';
-import 'package:dreamjob/vacancies/data/technology.dart';
+import 'package:dreamjob/features/auth/data/datasources/auth_remote_data_source.dart';
+import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/technology.dart';
 import '../fakes/fake_auth_repository.dart';
 
 class FakeAuthProvider extends AuthProvider {

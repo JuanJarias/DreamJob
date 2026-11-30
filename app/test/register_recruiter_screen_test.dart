@@ -1,5 +1,5 @@
-import 'package:dreamjob/auth/screens/register_recruiter_screen.dart';
-import 'package:dreamjob/auth/state/auth_provider.dart';
+import 'package:dreamjob/features/auth/presentation/screens/register_recruiter_screen.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';

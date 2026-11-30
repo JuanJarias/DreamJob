@@ -1,7 +1,7 @@
-import 'package:dreamjob/applications/data/applications_repository.dart';
-import 'package:dreamjob/applications/data/models.dart';
-import 'package:dreamjob/auth/data/models.dart';
-import 'package:dreamjob/vacancies/data/models.dart';
+import 'package:dreamjob/features/applications/data/datasources/applications_remote_data_source.dart';
+import 'package:dreamjob/features/applications/domain/entities/application.dart';
+import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 
 /// Implementación en memoria de [ApplicationsRepository] para pruebas de Sprint 3.
 class FakeApplicationsRepository implements ApplicationsRepository {
