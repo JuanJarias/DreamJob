@@ -1,15 +1,16 @@
-import 'package:dreamjob/auth/state/auth_provider.dart';
-import 'package:dreamjob/home/home_shell.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
+import 'package:dreamjob/features/home/presentation/screens/home_shell.dart';
 import 'package:dreamjob/main.dart';
-import 'package:dreamjob/swipes/state/swipes_provider.dart';
-import 'package:dreamjob/vacancies/data/models.dart';
-import 'package:dreamjob/vacancies/state/vacancies_provider.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'fakes/fake_applications_repository.dart';
+import 'fakes/fake_interviews_repository.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   group('HomeShell & Rutas Nombradas', () {
@@ -23,15 +24,23 @@ void main() {
             ciudad: 'Cali',
           );
 
-        final fakeSwipes = SwipesProvider(
+        final fakeSwipes = buildSwipesProvider(
           swipesRepository: FakeSwipesRepository(),
           vacanciesRepository: FakeVacanciesRepository(),
+        );
+        final fakeApps = buildApplicationsProvider(
+          repository: FakeApplicationsRepository(),
+        );
+        final fakeInterviews = buildInterviewsProvider(
+          repository: FakeInterviewsRepository(),
         );
 
         await tester.pumpWidget(
           DreamJobApp(
             authProvider: fakeAuth,
             swipesProvider: fakeSwipes,
+            applicationsProvider: fakeApps,
+            interviewsProvider: fakeInterviews,
             initialRoute: '/home',
           ),
         );
@@ -39,6 +48,7 @@ void main() {
 
         expect(find.text('Deck'), findsOneWidget);
         expect(find.text('Postulaciones'), findsOneWidget);
+        expect(find.text('Entrevistas'), findsOneWidget);
         expect(find.text('Perfil'), findsOneWidget);
         expect(find.text('Explorar vacantes'), findsOneWidget);
 
@@ -47,6 +57,10 @@ void main() {
         expect(find.text('Mis postulaciones'), findsOneWidget);
         expect(find.text('Aún no tienes vacantes de interés'), findsOneWidget);
 
+        await tester.tap(find.text('Entrevistas'));
+        await tester.pumpAndSettle();
+        expect(find.text('Aún no tienes entrevistas agendadas'), findsOneWidget);
+
         await tester.tap(find.text('Perfil'));
         await tester.pumpAndSettle();
         expect(find.text('Valentina Rodríguez'), findsOneWidget);
@@ -54,7 +68,7 @@ void main() {
     );
 
     testWidgets(
-      'Rol reclutador muestra 2 pestañas (Vacantes y Perfil)',
+      'Rol reclutador muestra pestañas (Vacantes, Entrevistas y Perfil)',
       (WidgetTester tester) async {
         final fakeAuth = FakeAuthProvider()
           ..setRecruiter(
@@ -65,23 +79,32 @@ void main() {
             empresaMonograma: 'TS',
           );
 
-        final fakeVacancies = VacanciesProvider(
+        final fakeVacancies = buildVacanciesProvider(
           repository: FakeVacanciesRepository(),
+        );
+        final fakeInterviews = buildInterviewsProvider(
+          repository: FakeInterviewsRepository(),
         );
 
         await tester.pumpWidget(
           DreamJobApp(
             authProvider: fakeAuth,
             vacanciesProvider: fakeVacancies,
+            interviewsProvider: fakeInterviews,
             initialRoute: '/home',
           ),
         );
         await tester.pumpAndSettle();
 
         expect(find.text('Vacantes'), findsOneWidget);
+        expect(find.text('Entrevistas'), findsOneWidget);
         expect(find.text('Perfil'), findsOneWidget);
         expect(find.text('Deck'), findsNothing);
         expect(find.text('Mis vacantes'), findsOneWidget);
+
+        await tester.tap(find.text('Entrevistas'));
+        await tester.pumpAndSettle();
+        expect(find.text('Aún no tienes entrevistas agendadas'), findsOneWidget);
 
         await tester.tap(find.text('Perfil'));
         await tester.pumpAndSettle();
@@ -163,7 +186,7 @@ void main() {
             empresaDescripcion: 'Tech',
             empresaMonograma: 'INN',
           );
-        final fakeVacancies = VacanciesProvider(
+        final fakeVacancies = buildVacanciesProvider(
           repository: FakeVacanciesRepository(),
         );
 
@@ -171,6 +194,9 @@ void main() {
           DreamJobApp(
             authProvider: fakeAuth,
             vacanciesProvider: fakeVacancies,
+            interviewsProvider: buildInterviewsProvider(
+              repository: FakeInterviewsRepository(),
+            ),
             initialRoute: '/home',
           ),
         );
@@ -219,7 +245,10 @@ void main() {
         await tester.pumpWidget(
           DreamJobApp(
             authProvider: fakeAuth,
-            vacanciesProvider: VacanciesProvider(repository: repo),
+            vacanciesProvider: buildVacanciesProvider(repository: repo),
+            interviewsProvider: buildInterviewsProvider(
+              repository: FakeInterviewsRepository(),
+            ),
             initialRoute: '/home',
           ),
         );

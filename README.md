@@ -5,7 +5,7 @@ Aplicación móvil de búsqueda de empleo y prácticas profesionales con dinámi
 ![Flutter](https://img.shields.io/badge/Flutter-Estable-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20Auth-3ECF8E?logo=supabase&logoColor=white)
-![Estado](https://img.shields.io/badge/Estado-Sprint%202%20(v2.0.0)-success)
+![Estado](https://img.shields.io/badge/Estado-Sprint%203%20(v3.0.0)-success)
 
 ---
 
@@ -42,7 +42,7 @@ En lugar de enviar hojas de vida a decenas de portales sin recibir respuesta, el
 
 ## 3. Funcionalidades
 
-El **Sprint 1 (Autenticación — `v1.0.0`)** se encuentra implementado e integrado; el resto de módulos corresponde al **Roadmap** derivado del modelo de datos.
+Los Sprints 1 y 2 y el backlog Post-MVP están implementados. Del Sprint 3 falta el módulo Coach (`HU-S3-04`, #50).
 
 | Funcionalidad | Estado | Detalle |
 |---|---|---|
@@ -56,50 +56,96 @@ El **Sprint 1 (Autenticación — `v1.0.0`)** se encuentra implementado e integr
 | Preferencias laborales, tecnologías y edición de perfil | Implementado (Sprint 2) | Seniority, salario mínimo, modalidad preferida, selección de tecnologías y edición de datos |
 | Publicación y gestión de vacantes (Reclutador) | Implementado (Sprint 2) | Alta, edición, listado y cambio de estado de ofertas por empresa con tecnologías requeridas |
 | Deck de vacantes con swipes, detalle e historial (Candidato) | Implementado (Sprint 2) | Deslizar a derecha (postular) o izquierda (omitir) con deshacer, detalle completo y bandeja de interés |
-| Revisión de postulantes y match bidireccional | Sprint 3 (MVP) | Evaluación de candidatos por el reclutador y generación del match mutuo |
-| Seguimiento de postulaciones, entrevistas y coach | Sprint 3 (MVP) | Estados de aplicación, agenda de entrevistas y sesiones de práctica con puntaje y consejos |
-| Inicio de sesión con Google y conexión con Gmail | Roadmap posterior | OAuth (`google_sub`) y lectura automática de códigos OTP |
-| Agente de IA para documentos y formularios | Roadmap posterior | Adaptación de CV y carta de presentación, respuestas de formulario y bitácora |
-| Notificaciones | Roadmap posterior | Avisos en la app para candidatos y reclutadores |
+| Revisión de postulantes y match bidireccional | Implementado (Sprint 3) | El reclutador aprueba o rechaza a cada interesado; al aprobar se crea el match mutuo |
+| Seguimiento de postulaciones por estado | Implementado (Sprint 3) | Etapas de la postulación con historial y comentarios del reclutador |
+| Agenda de entrevistas | Implementado (Sprint 3) | Programar, reprogramar, cancelar y marcar entrevistas, con notas del candidato |
+| Coach de entrevistas | Pendiente (Sprint 3) | Práctica guiada STAR con puntaje y consejos (`HU-S3-04`, #50) |
+| Inicio de sesión con Google y códigos de Gmail | Implementado (Post-MVP) | Google OAuth y lectura de códigos de verificación con permiso de solo lectura |
+| Agente de IA para hoja de vida y carta | Implementado (Post-MVP) | Sube la hoja de vida en PDF o Word, el agente la adapta a la vacante y redacta la carta, con puntaje ATS antes y después |
+| Llenado de formularios externos y bitácora ATS | Implementado (Post-MVP) | Playwright lee y llena el formulario de la empresa sin enviarlo; cada acción queda en una bitácora inmodificable |
+| Notificaciones en tiempo real y push | Implementado (Post-MVP) | Avisos dentro de la app por Supabase Realtime y push nativo con Firebase Cloud Messaging |
+| Bloqueo de empresas y filtro salarial estricto | Implementado (Post-MVP) | Oculta empresas del mazo y exige rango salarial publicado |
 
 ---
 
 ## 4. Arquitectura y stack
 
-### Stack utilizado (Sprint 1 y Sprint 2)
+### Stack utilizado
 - **Aplicación móvil:** Flutter `3.44.8` / Dart `3.12.2` (canal estable).
-- **Estado:** `provider` (`MultiProvider` + `ChangeNotifier` mediante `AuthProvider`, `VacanciesProvider` y `SwipesProvider`).
+- **Arquitectura:** Clean Architecture por feature, siguiendo la guía del curso: capas `domain`, `data` y `presentation`, con casos de uso y repositorios abstractos.
+- **Inyección de dependencias:** `get_it` en `app/lib/core/di/injection_container.dart` (`sl`). `initDependencies()` se llama en `main()` antes de `runApp`.
+- **Estado:** `provider` (`ChangeNotifier`). Cada provider recibe sus casos de uso por constructor y nunca habla con un repositorio ni con Supabase.
 - **Rutas y navegación:** Rutas Nombradas en `MaterialApp` (`routes` y `onGenerateRoute`) con `Navigator` y contenedor `HomeShell` según rol.
 - **Backend:** Supabase (`supabase_flutter`)
-  - **Auth:** correo y contraseña con confirmación de email desactivada.
+  - **Auth:** correo y contraseña, y Google OAuth.
   - **Base de datos:** PostgreSQL con Row Level Security (RLS) activo por `auth.uid()` y permisos por columna.
-  - **RPC `registrar_reclutador`:** función en PL/pgSQL (`security definer`) para insertar empresa y reclutador en una misma transacción.
+  - **RPC y triggers:** funciones en PL/pgSQL (`security definer`) para las operaciones que tocan varias tablas.
+  - **Realtime:** notificaciones en la app al instante.
+  - **Edge Function `career-agent`:** agente de IA con DeepSeek (`deepseek-flash`) para hoja de vida, carta y formularios, y lectura de hojas de vida en PDF o Word.
+  - **Edge Function `send-push`:** la llama un trigger de `notificaciones` (con `pg_net`) y envía el push por Firebase Cloud Messaging.
+- **Push:** Firebase Cloud Messaging (`firebase_messaging`), proyecto `dreamjob-ebe1e`.
+- **Navegador para formularios:** Cloudflare Worker con Playwright (`workers/form-filler`).
+
+### Capas de cada feature
+
+Cada carpeta de `app/lib/features/<feature>/` tiene tres capas y las dependencias solo apuntan hacia adentro:
+
+| Capa | Carpeta | Contenido | Puede importar |
+|---|---|---|---|
+| Dominio | `domain/entities` | Entidades puras, sin JSON ni Flutter | Solo Dart y otras entidades |
+| Dominio | `domain/repositories` | Contratos abstractos (`VacanciesRepository`) | Entidades |
+| Dominio | `domain/usecases` | Un caso de uso por archivo con `call()` (`GetActiveVacanciesUseCase`) | Contratos y entidades |
+| Dominio | `domain/services` | Reglas puras: afinidad, puntaje ATS, extracción de OTP | Entidades |
+| Datos | `data/datasources` | Acceso a Supabase o a la API de Gmail (`VacanciesRemoteDataSourceImpl`) | Supabase, modelos |
+| Datos | `data/models` | Conversión entre filas de Supabase y entidades (`VacancyModel.fromMap`) | Entidades |
+| Datos | `data/repositories` | Implementación del contrato (`VacanciesRepositoryImpl`). Convierte cualquier error en un `Failure` con mensaje en español | Datasources, modelos, dominio |
+| Presentación | `presentation/providers` | Estado de la pantalla (`ChangeNotifier`) que solo llama casos de uso | Casos de uso y entidades |
+| Presentación | `presentation/screens` y `widgets` | Pantallas y componentes | Providers, entidades y `core/presentation` |
+
+`app/test/architecture_test.dart` verifica estas reglas en cada ejecución de CI: el dominio no importa `data`, `presentation`, Flutter ni Supabase; la presentación no importa `data` ni Supabase; y los providers no importan repositorios. También comprueba que GetIt resuelve todos los providers.
+
+En GetIt los datasources, repositorios y casos de uso se registran con `registerLazySingleton` porque no guardan estado, y cada provider con `registerFactory` para que cada árbol de pantallas tenga su propio estado.
 
 ### Diagrama de arquitectura
 
 ```mermaid
 flowchart LR
-    subgraph App["App Móvil (Flutter)"]
-        UI["Pantallas y Widgets\n(Auth, HomeShell, Deck, Vacantes, Perfil)"]
-        Router["Rutas Nombradas\n(MaterialApp.routes / onGenerateRoute)"]
-        State["Providers\n(Auth · Vacancies · Swipes)"]
-        Repo["Repositorios\n(Auth · Vacancies · Swipes)"]
+    subgraph Presentation["presentation"]
+        UI["Screens y widgets"]
+        State["Providers\n(ChangeNotifier)"]
+    end
+
+    subgraph Domain["domain"]
+        UC["Casos de uso"]
+        Contract["Repositorios abstractos"]
+        Entities["Entidades"]
+    end
+
+    subgraph Data["data"]
+        Impl["RepositoryImpl"]
+        DS["Datasources"]
+        Models["Models"]
     end
 
     subgraph Supabase["Supabase"]
-        Auth["Supabase Auth\n(auth.users)"]
-        RPC["RPC: registrar_reclutador"]
-        DB[("PostgreSQL + RLS\nusuarios · reclutadores · empresas\ntecnologias · vacantes · swipes")]
+        Auth["Auth"]
+        DB[("PostgreSQL + RLS")]
+        Edge["Edge Function career-agent"]
     end
 
+    DI["core/di\ninjection_container (GetIt)"]
+
     UI --> State
-    UI --> Router
-    State --> Repo
-    Repo --> Auth
-    Repo --> RPC
-    Repo --> DB
-    RPC --> DB
-    Auth -. "auth.uid()" .-> DB
+    State --> UC
+    UC --> Contract
+    Impl -. implementa .-> Contract
+    Impl --> DS
+    DS --> Models
+    DS --> Auth
+    DS --> DB
+    DS --> Edge
+    DI -. construye .-> State
+    DI -. construye .-> Impl
 ```
 
 ---
@@ -145,30 +191,44 @@ DreamJob/
 │       └── ci.yml                           # CI: flutter analyze y flutter test
 ├── docs/
 │   ├── backlog-sprint2.md                   # Historias de usuario y criterios de aceptación del Sprint 2
+│   ├── backlog-sprint3.md                   # Historias de usuario del Sprint 3
+│   ├── backlog-post-mvp.md                  # Implementación y configuración de #51 a #55
 │   ├── guion-video-sprint1.md               # Guion de demostración del Sprint 1 (máx. 2 min)
 │   └── sprint1-seguimiento.md               # Bitácora técnica de verificación con Supabase
 ├── supabase/
 │   ├── schema.sql                           # Tablas de Sprint 1 + Sprint 2, RLS, permisos y RPC
 │   ├── seed_sprint2_demo.sql                # Datos de demostración idempotentes para el Sprint 2
+│   ├── seed_sprint3_demo.sql                # Datos de demostración del Sprint 3
+│   ├── functions/
+│   │   ├── career-agent/                    # Edge Function del agente de IA (DeepSeek)
+│   │   └── send-push/                       # Edge Function que envía push por FCM
 │   └── tests/
 │       ├── bootstrap.sql                    # Contrato mínimo de Auth para PostgreSQL de pruebas
 │       └── rls.sql                          # Pruebas de aislamiento y políticas RLS con rollback
+├── workers/
+│   └── form-filler/                         # Cloudflare Worker con Playwright para formularios externos
 └── app/                                     # Proyecto Flutter (paquete icesi.edu.co.dreamjob)
     ├── .env.example                         # Plantilla con SUPABASE_URL y SUPABASE_ANON_KEY vacías
-    ├── pubspec.yaml                         # Dependencias: supabase_flutter, provider
+    ├── pubspec.yaml                         # Dependencias: supabase_flutter, provider, get_it
     ├── lib/
-    │   ├── main.dart                        # Inicialización de Supabase, MultiProvider y Rutas Nombradas
-    │   ├── theme.dart                       # Paleta de colores y tema visual de DreamJob
-    │   ├── widgets/
-    │   │   └── common.dart                  # Componentes visuales compartidos (OwlBadge, DjCard, CompanyMark, etc.)
+    │   ├── main.dart                        # Inicializa Supabase y GetIt, MultiProvider y Rutas Nombradas
     │   ├── core/
-    │   │   └── validators.dart              # Validadores en español
-    │   ├── home/
-    │   │   └── home_shell.dart              # Navegación inferior diferenciada por rol (candidato/reclutador)
-    │   ├── auth/                            # Autenticación, modelos de usuario/empresa y SplashScreen
-    │   ├── profile/                         # Resumen, edición de perfil y preferencias laborales del candidato
-    │   ├── vacancies/                       # Modelos, afinidad, repositorio/estado, Deck, Detalle y flujo reclutador
-    │   └── swipes/                          # Modelos, SwipesRepository y SwipesProvider (like, skip y deshacer)
+    │   │   ├── di/injection_container.dart  # Registro de GetIt (sl) de todas las capas
+    │   │   ├── error/                       # Failure, guard y traducción de errores de Supabase a español
+    │   │   ├── presentation/                # Tema y componentes visuales compartidos
+    │   │   └── utils/                       # Validadores, fechas y formato de salarios
+    │   └── features/
+    │       ├── auth/                        # Registro, login, Google y sesión
+    │       ├── profile/                     # Resumen, edición de perfil y preferencias laborales
+    │       ├── vacancies/                   # Vacantes, afinidad, Deck, detalle y flujo del reclutador
+    │       ├── swipes/                      # Like, skip y deshacer
+    │       ├── applications/                # Postulaciones, revisión de postulantes y matches
+    │       ├── interviews/                  # Agenda y gestión de entrevistas
+    │       ├── deck_filters/                # Bloqueo de empresas y filtro salarial estricto
+    │       ├── notifications/               # Notificaciones en tiempo real y push
+    │       ├── gmail/                       # Lectura de códigos de verificación en Gmail
+    │       ├── career_agent/                # Agente de IA, formularios externos y bitácora ATS
+    │       └── home/                        # Navegación inferior según el rol
     └── test/                                # 17 suites de pruebas unitarias, de widgets y fakes en memoria
 ```
 
@@ -182,6 +242,7 @@ DreamJob/
 3. **Proyecto en Supabase** con:
    - En `Authentication -> Sign In / Providers -> Email`: opción **"Enable Email provider" activada** y opción **"Confirm email" desactivada**.
    - El archivo `supabase/schema.sql` ejecutado sin errores en el SQL Editor de Supabase.
+4. Para Google, el agente de IA, los formularios y el push, seguir la configuración de [docs/backlog-post-mvp.md](./docs/backlog-post-mvp.md). El proyecto compartido del equipo (`dreamjob`, `odjauedyrizfebymmawx`) ya la tiene completa.
 
 ### 7.2. Instalación y ejecución
 
@@ -203,8 +264,8 @@ DreamJob/
    ```
    Abrir `app/.env` y completar los valores del proyecto de Supabase (se comparten por privado entre el equipo; nunca se suben al repositorio):
    ```env
-   SUPABASE_URL=https://<tu-proyecto>.supabase.co
-   SUPABASE_ANON_KEY=<tu-anon-key>
+   SUPABASE_URL=https://odjauedyrizfebymmawx.supabase.co
+   SUPABASE_ANON_KEY=<anon o publishable key del proyecto>
    ```
    No subas el archivo `.env` a Git ni uses nunca la `service_role` key en la aplicación.
 
@@ -212,6 +273,7 @@ DreamJob/
    ```bash
    flutter run --dart-define-from-file=.env
    ```
+   Para instalar en un celular sin depurar: `flutter build apk --release --dart-define-from-file=.env` y `adb install -r build/app/outputs/flutter-apk/app-release.apk`. El push nativo solo está configurado para Android.
 
 ---
 
@@ -230,12 +292,12 @@ DreamJob/
 
 | Ruta | Clase de pantalla | Archivo | Función |
 |---|---|---|---|
-| `/splash` | `SplashScreen` | `app/lib/auth/screens/splash_screen.dart` | Comprueba si hay sesión activa al abrir la app y redirige al contenedor principal o `/login`. |
-| `/login` | `LoginScreen` | `app/lib/auth/screens/login_screen.dart` | Formulario de correo y contraseña, banner de error y enlace a `/register`. |
-| `/register` | `RegisterRoleScreen` | `app/lib/auth/screens/register_role_screen.dart` | Selección de rol ("¿Cómo quieres usar DreamJob?"): candidato o reclutador. |
-| `/register/candidato` | `RegisterCandidateScreen` | `app/lib/auth/screens/register_candidate_screen.dart` | Registro de candidato: nombre, correo, contraseña (mínimo 8 caracteres), confirmación, ciudad, fecha de nacimiento y resumen opcional (máx. 280 caracteres). |
-| `/register/reclutador` | `RegisterRecruiterScreen` | `app/lib/auth/screens/register_recruiter_screen.dart` | Registro de reclutador en dos bloques: datos personales y datos de la empresa (nombre, descripción máx. 280 caracteres y monograma de 1 a 3 letras en mayúsculas con vista previa). |
-| `/profile` | `ProfileSummaryScreen` | `app/lib/profile/profile_summary_screen.dart` | Muestra el resumen del candidato o del reclutador (con su empresa) y el botón para cerrar sesión. |
+| `/splash` | `SplashScreen` | `app/lib/features/auth/presentation/screens/splash_screen.dart` | Comprueba si hay sesión activa al abrir la app y redirige al contenedor principal o `/login`. |
+| `/login` | `LoginScreen` | `app/lib/features/auth/presentation/screens/login_screen.dart` | Formulario de correo y contraseña, banner de error y enlace a `/register`. |
+| `/register` | `RegisterRoleScreen` | `app/lib/features/auth/presentation/screens/register_role_screen.dart` | Selección de rol ("¿Cómo quieres usar DreamJob?"): candidato o reclutador. |
+| `/register/candidato` | `RegisterCandidateScreen` | `app/lib/features/auth/presentation/screens/register_candidate_screen.dart` | Registro de candidato: nombre, correo, contraseña (mínimo 8 caracteres), confirmación, ciudad, fecha de nacimiento y resumen opcional (máx. 280 caracteres). |
+| `/register/reclutador` | `RegisterRecruiterScreen` | `app/lib/features/auth/presentation/screens/register_recruiter_screen.dart` | Registro de reclutador en dos bloques: datos personales y datos de la empresa (nombre, descripción máx. 280 caracteres y monograma de 1 a 3 letras en mayúsculas con vista previa). |
+| `/profile` | `ProfileSummaryScreen` | `app/lib/features/profile/presentation/screens/profile_summary_screen.dart` | Muestra el resumen del candidato o del reclutador (con su empresa) y el botón para cerrar sesión. |
 
 ### 8.3. Pasos de demostración por rol
 
@@ -318,13 +380,41 @@ Con la aplicación conectada a Supabase (ver sección **7. Primeros pasos**), se
 
 ---
 
-## 10. Cómo contribuir
+## 10. Sprint 3 y backlog Post-MVP
+
+- **Backlog del Sprint 3:** [docs/backlog-sprint3.md](./docs/backlog-sprint3.md)
+- **Implementación y configuración Post-MVP:** [docs/backlog-post-mvp.md](./docs/backlog-post-mvp.md)
+- **Semilla de demostración:** [supabase/seed_sprint3_demo.sql](./supabase/seed_sprint3_demo.sql)
+
+### 10.1. Alcance implementado (`v3.0.0`)
+- **Match bidireccional (#47):** en `/vacancies/applicants` el reclutador aprueba o rechaza a cada interesado; al aprobar se crea el match y ambos lo ven en `/matches`.
+- **Seguimiento de postulaciones (#48):** el candidato ve la etapa de cada postulación y los comentarios del reclutador en la pestaña **Postulaciones**.
+- **Entrevistas (#49):** el reclutador agenda, reprograma o cancela entrevistas de un match (`/interviews/schedule`) y el candidato las ve en `/interviews` y deja sus notas.
+- **Coach (#50):** pendiente.
+- **Google y Gmail (#51):** "Continuar con Google" en el login y **Perfil > Códigos de verificación**.
+- **Agente de IA (#52):** en el detalle de una vacante, **Adaptar CV y carta**. La hoja de vida base se sube en PDF o Word o se pega como texto.
+- **Formularios externos (#53):** **Diligenciar formulario externo**, con un formulario de prueba para la demostración; bitácora en **Perfil > Bitácora ATS**.
+- **Notificaciones (#54):** campana con contador, aviso dentro de la app y push nativo en Android.
+- **Filtros del mazo (#55):** bloqueo de empresas desde el detalle y filtro salarial estricto en **Perfil > Filtros del mazo**.
+
+### 10.2. Recorrido de demostración
+1. Con `candidato.demo@dreamjob.app`, postularse a una vacante desde el Deck.
+2. Con `reclutador.demo@dreamjob.app`, abrir la vacante, revisar los interesados y aprobar al candidato. Al candidato le llega la notificación del match (en la app y por push).
+3. El reclutador agenda una entrevista desde el match; el candidato la ve en **Entrevistas**.
+4. El candidato abre la vacante, toca **Adaptar CV y carta**, sube su hoja de vida y toca **Adaptar con IA** (unos 20 segundos).
+5. El candidato toca **Diligenciar formulario externo** > **Usar formulario de prueba** > **Leer preguntas** > **Llenar el formulario en el portal** y revisa la captura y la bitácora.
+
+---
+
+## 11. Cómo contribuir
 
 Ver la guía completa en [CONTRIBUTING.md](./CONTRIBUTING.md): flujo de ramas, formato de commits, checklist de calidad antes de abrir un Pull Request y el workflow de CI que corre `flutter analyze` y `flutter test` en cada PR hacia `dev` y `main`.
 
-### Verificación (Sprint 1 y Sprint 2)
+### Verificación
 
-Desde `app/`, ejecutar `flutter analyze` y `flutter test`. Las 74 pruebas offline cubren autenticación, perfiles de ambos roles, restauración de sesión, cálculo de afinidad, swipes con deshacer, deck, detalle, preferencias, formulario/listado de vacantes y postulaciones.
+Desde `app/`, ejecutar `flutter analyze` y `flutter test`. Las 156 pruebas offline cubren autenticación, perfiles, sesión, afinidad, swipes, deck, vacantes, postulaciones, matches, entrevistas, notificaciones y push, filtros del mazo, Gmail, el agente de IA y las reglas de arquitectura (`test/architecture_test.dart`).
+
+Fuera de Flutter: `deno test -A` en `supabase/functions/career-agent` y `supabase/functions/send-push`, y `npm test` en `workers/form-filler`.
 
 Las dos pruebas de `test/demo_users_live_test.dart` se omiten explícitamente cuando faltan credenciales. Para ejecutarlas contra Supabase, agregar `DEMO_PASSWORD`, `DEMO_CANDIDATO_EMAIL` y `DEMO_RECLUTADOR_EMAIL` al archivo local `app/.env` y ejecutar:
 
@@ -344,7 +434,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/bootstrap.sql -f supabase/schema.sql -
 
 ---
 
-## 11. Roadmap
+## 12. Roadmap
 
 El Product Backlog completo, el **Objetivo del Sprint 2** y el detalle de las **12 historias de usuario** con sus criterios de aceptación se encuentran en [docs/backlog-sprint2.md](./docs/backlog-sprint2.md).
 
@@ -352,12 +442,12 @@ El Product Backlog completo, el **Objetivo del Sprint 2** y el detalle de las **
 |---|---|---|
 | Sprint 1 | Autenticación para candidato y reclutador, alta de empresa, perfil, sesión persistente y RLS (`v1.0.0`) | Completado (`v1.0.0`) |
 | Sprint 2 | **Objetivo:** permitir que reclutadores publiquen vacantes y candidatos configuren preferencias y se postulen desde un mazo interactivo de swipes ([ver backlog](./docs/backlog-sprint2.md)) | Completado (`v2.0.0`) |
-| Sprint 3 (MVP) | Match bidireccional (`HU-S3-01`), seguimiento de postulaciones (`HU-S3-02`), agenda de entrevistas (`HU-S3-03`) y módulo Coach (`HU-S3-04`) | Planificado |
-| Backlog Post-MVP | OAuth con Google/Gmail para OTP (`HU-POST-01`), agente de IA adaptador de CV/cartas (`HU-POST-02`), llenado de formularios ATS (`HU-POST-03`), notificaciones push (`HU-POST-04`) y bloqueo de empresas (`HU-POST-05`) | Fuera de alcance MVP |
+| Sprint 3 (MVP) | Match bidireccional (`HU-S3-01`), seguimiento de postulaciones (`HU-S3-02`), agenda de entrevistas (`HU-S3-03`) y módulo Coach (`HU-S3-04`) | Completado salvo el Coach (`v3.0.0`) |
+| Backlog Post-MVP | OAuth con Google/Gmail para OTP (`HU-POST-01`), agente de IA adaptador de CV/cartas (`HU-POST-02`), llenado de formularios ATS (`HU-POST-03`), notificaciones push (`HU-POST-04`) y bloqueo de empresas (`HU-POST-05`) | Completado |
 
 ---
 
-## 12. Equipo y licencia
+## 13. Equipo y licencia
 
 ### Equipo
 - **Joshua Rivera** ([@JRivera340](https://github.com/JRivera340)) — Núcleo, configuración de Flutter y Supabase, router, autenticación e integración.

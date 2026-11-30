@@ -1,12 +1,13 @@
-import 'package:dreamjob/auth/state/auth_provider.dart';
-import 'package:dreamjob/vacancies/data/models.dart';
-import 'package:dreamjob/vacancies/screens/recruiter_vacancies_screen.dart';
-import 'package:dreamjob/vacancies/state/vacancies_provider.dart';
+import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
+import 'package:dreamjob/features/vacancies/presentation/screens/recruiter_vacancies_screen.dart';
+import 'package:dreamjob/features/vacancies/presentation/providers/vacancies_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   group('RecruiterVacanciesScreen Tests', () {
@@ -68,7 +69,7 @@ void main() {
         vacantesIniciales: [vacante1, vacante2],
       );
 
-      vacanciesProvider = VacanciesProvider(repository: fakeRepo);
+      vacanciesProvider = buildVacanciesProvider(repository: fakeRepo);
     });
 
     Widget createTestWidget() {
@@ -85,6 +86,9 @@ void main() {
             '/vacancies/new': (context) => const Scaffold(
                   body: Text('Pantalla Nueva Vacante'),
                 ),
+            '/matches': (context) => const Scaffold(
+                  body: Text('Pantalla Matches Reclutador'),
+                ),
           },
           onGenerateRoute: (settings) {
             if (settings.name == '/vacancies/edit') {
@@ -92,6 +96,15 @@ void main() {
               return MaterialPageRoute(
                 builder: (context) => Scaffold(
                   body: Text('Pantalla Editar Vacante: ${arg?.titulo}'),
+                ),
+              );
+            }
+            if (settings.name == '/vacancies/applicants') {
+              final arg = settings.arguments as Vacancy?;
+              return MaterialPageRoute(
+                builder: (context) => Scaffold(
+                  appBar: AppBar(),
+                  body: Text('Pantalla Postulantes: ${arg?.titulo}'),
                 ),
               );
             }
@@ -181,7 +194,7 @@ void main() {
       'Muestra estado vacío claro y botón para publicar cuando no hay ofertas',
       (WidgetTester tester) async {
         final emptyRepo = FakeVacanciesRepository(vacantesIniciales: []);
-        final emptyVacancies = VacanciesProvider(repository: emptyRepo);
+        final emptyVacancies = buildVacanciesProvider(repository: emptyRepo);
 
         await tester.pumpWidget(
           MultiProvider(
@@ -238,5 +251,29 @@ void main() {
 
       expect(find.text('Pantalla Nueva Vacante'), findsOneWidget);
     });
+
+    testWidgets(
+      'Permite abrir revisión de postulantes y matches desde el panel',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_vacancy_applicants_vac-1')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Pantalla Postulantes: Desarrollador Flutter Senior'),
+          findsOneWidget,
+        );
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('btn_recruiter_matches')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Pantalla Matches Reclutador'), findsOneWidget);
+      },
+    );
   });
 }

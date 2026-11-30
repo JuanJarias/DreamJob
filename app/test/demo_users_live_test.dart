@@ -1,13 +1,11 @@
 import 'dart:io';
-import 'package:dreamjob/auth/data/auth_repository.dart';
-import 'package:dreamjob/auth/data/models.dart';
-import 'package:dreamjob/auth/state/auth_provider.dart';
+import 'package:dreamjob/features/auth/data/datasources/auth_remote_data_source.dart';
+import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
 import 'package:dreamjob/main.dart';
-import 'package:dreamjob/swipes/state/swipes_provider.dart';
-import 'package:dreamjob/vacancies/state/vacancies_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -56,9 +54,9 @@ void main() {
     testWidgets(
       'Candidato demo inicia sesión y ve su perfil y deck en Supabase',
       (WidgetTester tester) async {
-        final auth = AuthProvider(repository: SupabaseAuthRepository());
-        final vacancies = VacanciesProvider();
-        final swipes = SwipesProvider();
+        final auth = buildAuthProvider(repository: AuthRemoteDataSourceImpl());
+        final vacancies = buildVacanciesProvider();
+        final swipes = buildSwipesProvider();
         addTearDown(auth.dispose);
         addTearDown(vacancies.dispose);
         addTearDown(swipes.dispose);
@@ -118,9 +116,9 @@ void main() {
     testWidgets(
       'Reclutador demo inicia sesión y ve su perfil, empresa y vacantes en Supabase',
       (WidgetTester tester) async {
-        final auth = AuthProvider(repository: SupabaseAuthRepository());
-        final vacancies = VacanciesProvider();
-        final swipes = SwipesProvider();
+        final auth = buildAuthProvider(repository: AuthRemoteDataSourceImpl());
+        final vacancies = buildVacanciesProvider();
+        final swipes = buildSwipesProvider();
         addTearDown(auth.dispose);
         addTearDown(vacancies.dispose);
         addTearDown(swipes.dispose);

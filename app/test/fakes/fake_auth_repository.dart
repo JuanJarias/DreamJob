@@ -1,7 +1,7 @@
-import 'package:dreamjob/auth/data/auth_repository.dart';
+import 'package:dreamjob/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class FakeAuthRepository implements AuthRepository {
+class FakeAuthRepository implements AuthRemoteDataSource {
   final Map<String, _FakeAccount> _accounts = {};
   final Map<String, Map<String, dynamic>> _usuarios = {};
   final Map<String, List<String>> _usuarioTecnologias = {};
@@ -11,6 +11,24 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Session? get currentSession => null;
+
+  @override
+  Stream<AuthState> get authStateChanges => const Stream.empty();
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  Future<void> connectGoogleAccount() async {}
+
+  @override
+  Future<Map<String, dynamic>?> fetchCandidateIfExists(String id) async {
+    if (!_usuarios.containsKey(id)) return null;
+    return obtenerUsuario(id);
+  }
+
+  @override
+  Future<void> saveRoleMetadata(String role) async {}
 
   @override
   Future<AuthResponse> signUp({

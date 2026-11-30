@@ -1,8 +1,9 @@
-import 'package:dreamjob/vacancies/data/models.dart';
-import 'package:dreamjob/vacancies/state/vacancies_provider.dart';
+import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
+import 'package:dreamjob/features/vacancies/presentation/providers/vacancies_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'fakes/fake_vacancies_repository.dart';
+import 'helpers/providers.dart';
 
 void main() {
   group('VacanciesProvider Tests', () {
@@ -11,7 +12,7 @@ void main() {
 
     setUp(() {
       repository = FakeVacanciesRepository();
-      provider = VacanciesProvider(repository: repository);
+      provider = buildVacanciesProvider(repository: repository);
     });
 
     test('cargarCatalogoTecnologias obtiene el listado del repositorio', () async {
