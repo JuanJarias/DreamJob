@@ -9,15 +9,6 @@ class TailoredDocuments {
     this.highlightedKeywords = const [],
   });
 
-  factory TailoredDocuments.fromMap(Map<String, dynamic> map) {
-    return TailoredDocuments(
-      resume: map['resume'] as String,
-      coverLetter: map['cover_letter'] as String,
-      highlightedKeywords: ((map['highlighted_keywords'] as List?) ?? const [])
-          .whereType<String>()
-          .toList(),
-    );
-  }
 }
 
 class FrequentAnswer {
@@ -31,13 +22,6 @@ class FrequentAnswer {
     required this.answer,
   });
 
-  factory FrequentAnswer.fromMap(Map<String, dynamic> map) {
-    return FrequentAnswer(
-      id: map['id'] as String,
-      question: map['pregunta'] as String,
-      answer: map['respuesta'] as String,
-    );
-  }
 }
 
 class AnswerSources {
@@ -114,26 +98,6 @@ class AtsLogEntry {
     this.createdAt,
   });
 
-  factory AtsLogEntry.fromMap(Map<String, dynamic> map) {
-    return AtsLogEntry(
-      id: map['id'] as String,
-      action: map['accion'] as String,
-      vacancyId: map['vacante_id'] as String?,
-      detail: (map['detalle'] as Map?)?.cast<String, dynamic>() ?? const {},
-      createdAt: map['created_at'] == null
-          ? null
-          : DateTime.tryParse(map['created_at'] as String),
-    );
-  }
 }
 
 /// Error raised by the career agent Edge Function, already in Spanish.
-class CareerAgentException implements Exception {
-  final String code;
-  final String message;
-
-  const CareerAgentException(this.code, this.message);
-
-  @override
-  String toString() => 'CareerAgentException($code): $message';
-}

@@ -1,18 +1,16 @@
-import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
 import 'package:dreamjob/main.dart';
-import 'package:dreamjob/features/swipes/presentation/providers/swipes_provider.dart';
-import 'package:dreamjob/features/vacancies/presentation/providers/vacancies_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'fakes/fake_auth_repository.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
+import 'helpers/providers.dart';
 
 void main() {
   testWidgets(
     'Login y selector de rol navegan correctamente y validan campos vacíos',
     (WidgetTester tester) async {
-      final auth = AuthProvider(repository: FakeAuthRepository());
+      final auth = buildAuthProvider(repository: FakeAuthRepository());
       await tester.pumpWidget(
         DreamJobApp(authProvider: auth, initialRoute: '/login'),
       );
@@ -40,12 +38,12 @@ void main() {
   testWidgets(
     'RegisterCandidateScreen valida campos vacíos, email inválido y contraseña corta',
     (WidgetTester tester) async {
-      final auth = AuthProvider(repository: FakeAuthRepository());
-      final swipes = SwipesProvider(
+      final auth = buildAuthProvider(repository: FakeAuthRepository());
+      final swipes = buildSwipesProvider(
         swipesRepository: FakeSwipesRepository(),
         vacanciesRepository: FakeVacanciesRepository(),
       );
-      final vacancies = VacanciesProvider(
+      final vacancies = buildVacanciesProvider(
         repository: FakeVacanciesRepository(),
       );
       await tester.pumpWidget(
@@ -86,12 +84,12 @@ void main() {
   testWidgets(
     'Registrar candidato exitoso redirige a /home y muestra el perfil en su pestaña',
     (WidgetTester tester) async {
-      final auth = AuthProvider(repository: FakeAuthRepository());
-      final swipes = SwipesProvider(
+      final auth = buildAuthProvider(repository: FakeAuthRepository());
+      final swipes = buildSwipesProvider(
         swipesRepository: FakeSwipesRepository(),
         vacanciesRepository: FakeVacanciesRepository(),
       );
-      final vacancies = VacanciesProvider(
+      final vacancies = buildVacanciesProvider(
         repository: FakeVacanciesRepository(),
       );
       await tester.pumpWidget(

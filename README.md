@@ -66,40 +66,78 @@ El **Sprint 1 (Autenticación — `v1.0.0`)** se encuentra implementado e integr
 
 ## 4. Arquitectura y stack
 
-### Stack utilizado (Sprint 1 y Sprint 2)
+### Stack utilizado
 - **Aplicación móvil:** Flutter `3.44.8` / Dart `3.12.2` (canal estable).
-- **Estado:** `provider` (`MultiProvider` + `ChangeNotifier` mediante `AuthProvider`, `VacanciesProvider` y `SwipesProvider`).
+- **Arquitectura:** Clean Architecture por feature, siguiendo la guía del curso: capas `domain`, `data` y `presentation`, con casos de uso y repositorios abstractos.
+- **Inyección de dependencias:** `get_it` en `app/lib/core/di/injection_container.dart` (`sl`). `initDependencies()` se llama en `main()` antes de `runApp`.
+- **Estado:** `provider` (`ChangeNotifier`). Cada provider recibe sus casos de uso por constructor y nunca habla con un repositorio ni con Supabase.
 - **Rutas y navegación:** Rutas Nombradas en `MaterialApp` (`routes` y `onGenerateRoute`) con `Navigator` y contenedor `HomeShell` según rol.
 - **Backend:** Supabase (`supabase_flutter`)
-  - **Auth:** correo y contraseña con confirmación de email desactivada.
+  - **Auth:** correo y contraseña, y Google OAuth.
   - **Base de datos:** PostgreSQL con Row Level Security (RLS) activo por `auth.uid()` y permisos por columna.
-  - **RPC `registrar_reclutador`:** función en PL/pgSQL (`security definer`) para insertar empresa y reclutador en una misma transacción.
+  - **RPC y triggers:** funciones en PL/pgSQL (`security definer`) para las operaciones que tocan varias tablas.
+  - **Edge Function `career-agent`:** agente de IA para hoja de vida, carta y formularios.
+
+### Capas de cada feature
+
+Cada carpeta de `app/lib/features/<feature>/` tiene tres capas y las dependencias solo apuntan hacia adentro:
+
+| Capa | Carpeta | Contenido | Puede importar |
+|---|---|---|---|
+| Dominio | `domain/entities` | Entidades puras, sin JSON ni Flutter | Solo Dart y otras entidades |
+| Dominio | `domain/repositories` | Contratos abstractos (`VacanciesRepository`) | Entidades |
+| Dominio | `domain/usecases` | Un caso de uso por archivo con `call()` (`GetActiveVacanciesUseCase`) | Contratos y entidades |
+| Dominio | `domain/services` | Reglas puras: afinidad, puntaje ATS, extracción de OTP | Entidades |
+| Datos | `data/datasources` | Acceso a Supabase o a la API de Gmail (`VacanciesRemoteDataSourceImpl`) | Supabase, modelos |
+| Datos | `data/models` | Conversión entre filas de Supabase y entidades (`VacancyModel.fromMap`) | Entidades |
+| Datos | `data/repositories` | Implementación del contrato (`VacanciesRepositoryImpl`). Convierte cualquier error en un `Failure` con mensaje en español | Datasources, modelos, dominio |
+| Presentación | `presentation/providers` | Estado de la pantalla (`ChangeNotifier`) que solo llama casos de uso | Casos de uso y entidades |
+| Presentación | `presentation/screens` y `widgets` | Pantallas y componentes | Providers, entidades y `core/presentation` |
+
+`app/test/architecture_test.dart` verifica estas reglas en cada ejecución de CI: el dominio no importa `data`, `presentation`, Flutter ni Supabase; la presentación no importa `data` ni Supabase; y los providers no importan repositorios. También comprueba que GetIt resuelve todos los providers.
+
+En GetIt los datasources, repositorios y casos de uso se registran con `registerLazySingleton` porque no guardan estado, y cada provider con `registerFactory` para que cada árbol de pantallas tenga su propio estado.
 
 ### Diagrama de arquitectura
 
 ```mermaid
 flowchart LR
-    subgraph App["App Móvil (Flutter)"]
-        UI["Pantallas y Widgets\n(Auth, HomeShell, Deck, Vacantes, Perfil)"]
-        Router["Rutas Nombradas\n(MaterialApp.routes / onGenerateRoute)"]
-        State["Providers\n(Auth · Vacancies · Swipes)"]
-        Repo["Repositorios\n(Auth · Vacancies · Swipes)"]
+    subgraph Presentation["presentation"]
+        UI["Screens y widgets"]
+        State["Providers\n(ChangeNotifier)"]
+    end
+
+    subgraph Domain["domain"]
+        UC["Casos de uso"]
+        Contract["Repositorios abstractos"]
+        Entities["Entidades"]
+    end
+
+    subgraph Data["data"]
+        Impl["RepositoryImpl"]
+        DS["Datasources"]
+        Models["Models"]
     end
 
     subgraph Supabase["Supabase"]
-        Auth["Supabase Auth\n(auth.users)"]
-        RPC["RPC: registrar_reclutador"]
-        DB[("PostgreSQL + RLS\nusuarios · reclutadores · empresas\ntecnologias · vacantes · swipes")]
+        Auth["Auth"]
+        DB[("PostgreSQL + RLS")]
+        Edge["Edge Function career-agent"]
     end
 
+    DI["core/di\ninjection_container (GetIt)"]
+
     UI --> State
-    UI --> Router
-    State --> Repo
-    Repo --> Auth
-    Repo --> RPC
-    Repo --> DB
-    RPC --> DB
-    Auth -. "auth.uid()" .-> DB
+    State --> UC
+    UC --> Contract
+    Impl -. implementa .-> Contract
+    Impl --> DS
+    DS --> Models
+    DS --> Auth
+    DS --> DB
+    DS --> Edge
+    DI -. construye .-> State
+    DI -. construye .-> Impl
 ```
 
 ---
@@ -155,20 +193,26 @@ DreamJob/
 │       └── rls.sql                          # Pruebas de aislamiento y políticas RLS con rollback
 └── app/                                     # Proyecto Flutter (paquete icesi.edu.co.dreamjob)
     ├── .env.example                         # Plantilla con SUPABASE_URL y SUPABASE_ANON_KEY vacías
-    ├── pubspec.yaml                         # Dependencias: supabase_flutter, provider
+    ├── pubspec.yaml                         # Dependencias: supabase_flutter, provider, get_it
     ├── lib/
-    │   ├── main.dart                        # Inicialización de Supabase, MultiProvider y Rutas Nombradas
-    │   ├── theme.dart                       # Paleta de colores y tema visual de DreamJob
-    │   ├── widgets/
-    │   │   └── common.dart                  # Componentes visuales compartidos (OwlBadge, DjCard, CompanyMark, etc.)
+    │   ├── main.dart                        # Inicializa Supabase y GetIt, MultiProvider y Rutas Nombradas
     │   ├── core/
-    │   │   └── validators.dart              # Validadores en español
-    │   ├── home/
-    │   │   └── home_shell.dart              # Navegación inferior diferenciada por rol (candidato/reclutador)
-    │   ├── auth/                            # Autenticación, modelos de usuario/empresa y SplashScreen
-    │   ├── profile/                         # Resumen, edición de perfil y preferencias laborales del candidato
-    │   ├── vacancies/                       # Modelos, afinidad, repositorio/estado, Deck, Detalle y flujo reclutador
-    │   └── swipes/                          # Modelos, SwipesRepository y SwipesProvider (like, skip y deshacer)
+    │   │   ├── di/injection_container.dart  # Registro de GetIt (sl) de todas las capas
+    │   │   ├── error/                       # Failure, guard y traducción de errores de Supabase a español
+    │   │   ├── presentation/                # Tema y componentes visuales compartidos
+    │   │   └── utils/                       # Validadores, fechas y formato de salarios
+    │   └── features/
+    │       ├── auth/                        # Registro, login, Google y sesión
+    │       ├── profile/                     # Resumen, edición de perfil y preferencias laborales
+    │       ├── vacancies/                   # Vacantes, afinidad, Deck, detalle y flujo del reclutador
+    │       ├── swipes/                      # Like, skip y deshacer
+    │       ├── applications/                # Postulaciones, revisión de postulantes y matches
+    │       ├── interviews/                  # Agenda y gestión de entrevistas
+    │       ├── deck_filters/                # Bloqueo de empresas y filtro salarial estricto
+    │       ├── notifications/               # Notificaciones en tiempo real
+    │       ├── gmail/                       # Lectura de códigos de verificación en Gmail
+    │       ├── career_agent/                # Agente de IA, formularios externos y bitácora ATS
+    │       └── home/                        # Navegación inferior según el rol
     └── test/                                # 17 suites de pruebas unitarias, de widgets y fakes en memoria
 ```
 
@@ -230,12 +274,12 @@ DreamJob/
 
 | Ruta | Clase de pantalla | Archivo | Función |
 |---|---|---|---|
-| `/splash` | `SplashScreen` | `app/lib/auth/screens/splash_screen.dart` | Comprueba si hay sesión activa al abrir la app y redirige al contenedor principal o `/login`. |
-| `/login` | `LoginScreen` | `app/lib/auth/screens/login_screen.dart` | Formulario de correo y contraseña, banner de error y enlace a `/register`. |
-| `/register` | `RegisterRoleScreen` | `app/lib/auth/screens/register_role_screen.dart` | Selección de rol ("¿Cómo quieres usar DreamJob?"): candidato o reclutador. |
-| `/register/candidato` | `RegisterCandidateScreen` | `app/lib/auth/screens/register_candidate_screen.dart` | Registro de candidato: nombre, correo, contraseña (mínimo 8 caracteres), confirmación, ciudad, fecha de nacimiento y resumen opcional (máx. 280 caracteres). |
-| `/register/reclutador` | `RegisterRecruiterScreen` | `app/lib/auth/screens/register_recruiter_screen.dart` | Registro de reclutador en dos bloques: datos personales y datos de la empresa (nombre, descripción máx. 280 caracteres y monograma de 1 a 3 letras en mayúsculas con vista previa). |
-| `/profile` | `ProfileSummaryScreen` | `app/lib/profile/profile_summary_screen.dart` | Muestra el resumen del candidato o del reclutador (con su empresa) y el botón para cerrar sesión. |
+| `/splash` | `SplashScreen` | `app/lib/features/auth/presentation/screens/splash_screen.dart` | Comprueba si hay sesión activa al abrir la app y redirige al contenedor principal o `/login`. |
+| `/login` | `LoginScreen` | `app/lib/features/auth/presentation/screens/login_screen.dart` | Formulario de correo y contraseña, banner de error y enlace a `/register`. |
+| `/register` | `RegisterRoleScreen` | `app/lib/features/auth/presentation/screens/register_role_screen.dart` | Selección de rol ("¿Cómo quieres usar DreamJob?"): candidato o reclutador. |
+| `/register/candidato` | `RegisterCandidateScreen` | `app/lib/features/auth/presentation/screens/register_candidate_screen.dart` | Registro de candidato: nombre, correo, contraseña (mínimo 8 caracteres), confirmación, ciudad, fecha de nacimiento y resumen opcional (máx. 280 caracteres). |
+| `/register/reclutador` | `RegisterRecruiterScreen` | `app/lib/features/auth/presentation/screens/register_recruiter_screen.dart` | Registro de reclutador en dos bloques: datos personales y datos de la empresa (nombre, descripción máx. 280 caracteres y monograma de 1 a 3 letras en mayúsculas con vista previa). |
+| `/profile` | `ProfileSummaryScreen` | `app/lib/features/profile/presentation/screens/profile_summary_screen.dart` | Muestra el resumen del candidato o del reclutador (con su empresa) y el botón para cerrar sesión. |
 
 ### 8.3. Pasos de demostración por rol
 

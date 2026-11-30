@@ -3,8 +3,11 @@ import '../../../auth/domain/entities/profiles.dart';
 import '../../../swipes/domain/entities/swipe.dart';
 import '../../../vacancies/domain/entities/vacancy.dart';
 import '../../domain/entities/application.dart';
+import '../../../auth/data/models/profiles_model.dart';
+import '../../../swipes/data/models/swipe_model.dart';
+import '../models/application_model.dart';
 
-abstract class ApplicationsRepository {
+abstract class ApplicationsRemoteDataSource {
   Future<List<CandidateApplicationRecord>> obtenerPostulacionesCandidato(
     String usuarioId,
   );
@@ -34,8 +37,8 @@ abstract class ApplicationsRepository {
   });
 }
 
-class SupabaseApplicationsRepository implements ApplicationsRepository {
-  SupabaseApplicationsRepository({SupabaseClient? client})
+class ApplicationsRemoteDataSourceImpl implements ApplicationsRemoteDataSource {
+  ApplicationsRemoteDataSourceImpl({SupabaseClient? client})
       : _providedClient = client;
 
   final SupabaseClient? _providedClient;
@@ -71,7 +74,7 @@ class SupabaseApplicationsRepository implements ApplicationsRepository {
     final swipeIdByVacancy = <String, String>{};
     final fallbackByVacancy = <String, SwipeRecord>{};
     for (final raw in swipeRows) {
-      final swipe = SwipeRecord.fromMap(raw as Map<String, dynamic>);
+      final swipe = SwipeRecordModel.fromMap(raw as Map<String, dynamic>);
       swipeIdByVacancy[swipe.vacanteId] = swipe.id;
       fallbackByVacancy[swipe.vacanteId] = swipe;
     }
@@ -80,7 +83,7 @@ class SupabaseApplicationsRepository implements ApplicationsRepository {
     final seenVacancies = <String>{};
 
     for (final raw in postRows) {
-      final record = CandidateApplicationRecord.fromPostulacionMap(
+      final record = CandidateApplicationRecordModel.fromPostulacionMap(
         raw as Map<String, dynamic>,
       );
       seenVacancies.add(record.vacanteId);
@@ -144,7 +147,7 @@ class SupabaseApplicationsRepository implements ApplicationsRepository {
       final userMap = map['usuarios'];
       if (userMap is! Map<String, dynamic>) continue;
 
-      final candidate = CandidateProfile.fromMap(userMap);
+      final candidate = CandidateProfileModel.fromMap(userMap);
       final post = postByUser[candidate.id];
       final matchMap = post?['matches'] is Map<String, dynamic>
           ? post!['matches'] as Map<String, dynamic>
@@ -193,9 +196,9 @@ class SupabaseApplicationsRepository implements ApplicationsRepository {
     );
 
     if (response is Map<String, dynamic>) {
-      return EvaluationResult.fromMap(response);
+      return EvaluationResultModel.fromMap(response);
     }
-    return EvaluationResult.fromMap(
+    return EvaluationResultModel.fromMap(
       Map<String, dynamic>.from(response as Map),
     );
   }
@@ -245,7 +248,7 @@ class SupabaseApplicationsRepository implements ApplicationsRepository {
     }
 
     return rows
-        .map((raw) => MatchRecord.fromMap(raw as Map<String, dynamic>))
+        .map((raw) => MatchRecordModel.fromMap(raw as Map<String, dynamic>))
         .toList();
   }
 }

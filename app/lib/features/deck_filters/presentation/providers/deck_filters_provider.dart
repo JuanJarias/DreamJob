@@ -1,14 +1,27 @@
 import 'package:flutter/foundation.dart';
 import '../../../auth/domain/entities/profiles.dart';
-import '../../../../core/error/supabase_error_mapper.dart';
-import '../../data/datasources/deck_filters_remote_data_source.dart';
 import '../../domain/entities/deck_filters.dart';
+import '../../../../core/error/failure.dart';
+import '../../domain/usecases/get_blocked_companies_usecase.dart';
+import '../../domain/usecases/get_strict_salary_filter_usecase.dart';
+import '../../domain/usecases/block_company_usecase.dart';
+import '../../domain/usecases/unblock_company_usecase.dart';
+import '../../domain/usecases/update_strict_salary_filter_usecase.dart';
 
 class DeckFiltersProvider extends ChangeNotifier {
-  DeckFiltersProvider({DeckFiltersRepository? repository})
-    : _repository = repository ?? SupabaseDeckFiltersRepository();
+  DeckFiltersProvider({
+    required this._getBlockedCompanies,
+    required this._getStrictSalaryFilter,
+    required this._blockCompany,
+    required this._unblockCompany,
+    required this._updateStrictSalaryFilter,
+  });
 
-  final DeckFiltersRepository _repository;
+  final GetBlockedCompaniesUseCase _getBlockedCompanies;
+  final GetStrictSalaryFilterUseCase _getStrictSalaryFilter;
+  final BlockCompanyUseCase _blockCompany;
+  final UnblockCompanyUseCase _unblockCompany;
+  final UpdateStrictSalaryFilterUseCase _updateStrictSalaryFilter;
 
   bool _loading = false;
   bool _saving = false;
@@ -49,14 +62,14 @@ class DeckFiltersProvider extends ChangeNotifier {
 
     try {
       final results = await Future.wait<Object>([
-        _repository.fetchBlockedCompanies(userId),
-        _repository.fetchStrictSalaryFilter(userId),
+        _getBlockedCompanies(userId),
+        _getStrictSalaryFilter(userId),
       ]);
       _blockedCompanies = results[0] as List<BlockedCompany>;
       _strictSalary = results[1] as bool;
       _loadedUserId = userId;
     } catch (e) {
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos cargar tus filtros del mazo, intenta de nuevo',
       );
@@ -75,7 +88,7 @@ class DeckFiltersProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final created = await _repository.blockCompany(
+      final created = await _blockCompany(
         userId: userId,
         company: BlockedCompany(
           companyId: company.id,
@@ -89,7 +102,7 @@ class DeckFiltersProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _saving = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos bloquear la empresa, intenta de nuevo',
       );
@@ -107,7 +120,7 @@ class DeckFiltersProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.unblockCompany(userId: userId, companyId: companyId);
+      await _unblockCompany(userId: userId, companyId: companyId);
       _blockedCompanies = _blockedCompanies
           .where((c) => c.companyId != companyId)
           .toList();
@@ -116,7 +129,7 @@ class DeckFiltersProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _saving = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos desbloquear la empresa, intenta de nuevo',
       );
@@ -136,17 +149,14 @@ class DeckFiltersProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.updateStrictSalaryFilter(
-        userId: userId,
-        enabled: enabled,
-      );
+      await _updateStrictSalaryFilter(userId: userId, enabled: enabled);
       _saving = false;
       notifyListeners();
       return true;
     } catch (e) {
       _strictSalary = previous;
       _saving = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos guardar el filtro salarial, intenta de nuevo',
       );

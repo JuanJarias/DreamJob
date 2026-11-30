@@ -109,11 +109,7 @@ class _RegisterRecruiterScreenState extends State<RegisterRecruiterScreen> {
       ),
       child: Row(
         children: [
-          CompanyMark(
-            company: companyName,
-            mono: mono,
-            size: 54,
-          ),
+          CompanyMark(company: companyName, mono: mono, size: 54),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -140,13 +136,8 @@ class _RegisterRecruiterScreenState extends State<RegisterRecruiterScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  mono.isEmpty
-                      ? 'Monograma: —'
-                      : 'Monograma: $mono',
-                  style: const TextStyle(
-                    color: DjColors.muted,
-                    fontSize: 12,
-                  ),
+                  mono.isEmpty ? 'Monograma: —' : 'Monograma: $mono',
+                  style: const TextStyle(color: DjColors.muted, fontSize: 12),
                 ),
               ],
             ),
@@ -165,11 +156,7 @@ class _RegisterRecruiterScreenState extends State<RegisterRecruiterScreen> {
       appBar: FrostedTop(
         leading: Padding(
           padding: const EdgeInsets.only(left: 8),
-          child: Center(
-            child: CircleBack(
-              onTap: _goBack,
-            ),
-          ),
+          child: Center(child: CircleBack(onTap: _goBack)),
         ),
         title: const Text(
           'Registro de reclutador',
@@ -214,10 +201,7 @@ class _RegisterRecruiterScreenState extends State<RegisterRecruiterScreen> {
                       const SizedBox(height: 4),
                       const Text(
                         'Información de tu cuenta personal',
-                        style: TextStyle(
-                          color: DjColors.muted,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: DjColors.muted, fontSize: 13),
                       ),
                       const SizedBox(height: 16),
                       AuthTextField(
@@ -274,10 +258,7 @@ class _RegisterRecruiterScreenState extends State<RegisterRecruiterScreen> {
                       const SizedBox(height: 4),
                       const Text(
                         'Registra la empresa para tus publicaciones',
-                        style: TextStyle(
-                          color: DjColors.muted,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: DjColors.muted, fontSize: 13),
                       ),
                       const SizedBox(height: 16),
                       AuthTextField(

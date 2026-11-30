@@ -1,12 +1,50 @@
 import 'package:dreamjob/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
+import 'package:dreamjob/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:dreamjob/features/auth/domain/repositories/auth_repository.dart';
+import 'package:dreamjob/features/auth/domain/usecases/get_current_session_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/watch_auth_changes_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/sign_in_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/sign_up_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/sign_out_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/sign_in_with_google_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/connect_google_account_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/find_candidate_profile_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/save_user_role_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/create_candidate_profile_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/get_candidate_profile_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/get_recruiter_profile_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/register_recruiter_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/update_candidate_profile_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/update_candidate_preferences_usecase.dart';
+import 'package:dreamjob/features/auth/domain/usecases/update_recruiter_profile_usecase.dart';
 import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
 import 'package:dreamjob/features/vacancies/domain/entities/technology.dart';
 import '../fakes/fake_auth_repository.dart';
 
 class FakeAuthProvider extends AuthProvider {
-  FakeAuthProvider({AuthRepository? repository})
-      : super(repository: repository ?? FakeAuthRepository());
+  FakeAuthProvider({AuthRemoteDataSource? repository})
+    : this._(AuthRepositoryImpl(repository ?? FakeAuthRepository()));
+
+  FakeAuthProvider._(AuthRepository auth)
+    : super(
+        getCurrentSession: GetCurrentSessionUseCase(auth),
+        watchAuthChanges: WatchAuthChangesUseCase(auth),
+        signIn: SignInUseCase(auth),
+        signUp: SignUpUseCase(auth),
+        signOut: SignOutUseCase(auth),
+        signInWithGoogle: SignInWithGoogleUseCase(auth),
+        connectGoogleAccount: ConnectGoogleAccountUseCase(auth),
+        findCandidateProfile: FindCandidateProfileUseCase(auth),
+        saveUserRole: SaveUserRoleUseCase(auth),
+        createCandidateProfile: CreateCandidateProfileUseCase(auth),
+        getCandidateProfile: GetCandidateProfileUseCase(auth),
+        getRecruiterProfile: GetRecruiterProfileUseCase(auth),
+        registerRecruiter: RegisterRecruiterUseCase(auth),
+        updateCandidateProfile: UpdateCandidateProfileUseCase(auth),
+        updateCandidatePreferences: UpdateCandidatePreferencesUseCase(auth),
+        updateRecruiterProfile: UpdateRecruiterProfileUseCase(auth),
+      );
 
   UserRole? _customRole;
   CandidateProfile? _customCandidate;

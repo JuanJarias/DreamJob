@@ -3,21 +3,25 @@ import '../../../auth/domain/entities/profiles.dart';
 import '../../../deck_filters/domain/entities/deck_filters.dart';
 import '../../../vacancies/domain/services/affinity_calculator.dart';
 import '../../../vacancies/domain/entities/vacancy.dart';
-import '../../../../core/error/supabase_error_mapper.dart';
-import '../../../vacancies/data/datasources/vacancies_remote_data_source.dart';
 import '../../domain/entities/swipe.dart';
-import '../../data/datasources/swipes_remote_data_source.dart';
+import '../../../../core/error/failure.dart';
+import '../../../vacancies/domain/usecases/get_active_vacancies_usecase.dart';
+import '../../domain/usecases/get_candidate_swipes_usecase.dart';
+import '../../domain/usecases/register_swipe_usecase.dart';
+import '../../domain/usecases/delete_swipe_usecase.dart';
 
 class SwipesProvider extends ChangeNotifier {
   SwipesProvider({
-    SwipesRepository? swipesRepository,
-    VacanciesRepository? vacanciesRepository,
-  })  : _swipesRepository = swipesRepository ?? SupabaseSwipesRepository(),
-        _vacanciesRepository =
-            vacanciesRepository ?? SupabaseVacanciesRepository();
+    required this._getActiveVacancies,
+    required this._getCandidateSwipes,
+    required this._registerSwipe,
+    required this._deleteSwipe,
+  });
 
-  final SwipesRepository _swipesRepository;
-  final VacanciesRepository _vacanciesRepository;
+  final GetActiveVacanciesUseCase _getActiveVacancies;
+  final GetCandidateSwipesUseCase _getCandidateSwipes;
+  final RegisterSwipeUseCase _registerSwipe;
+  final DeleteSwipeUseCase _deleteSwipe;
 
   bool _loading = false;
   bool _submitting = false;
@@ -46,6 +50,7 @@ class SwipesProvider extends ChangeNotifier {
     });
     return liked;
   }
+
   SwipeRecord? get lastSkippedSwipe => _lastSkippedSwipe;
   bool get canUndo => _lastSkippedSwipe != null && _lastSkippedVacancy != null;
 
@@ -68,8 +73,8 @@ class SwipesProvider extends ChangeNotifier {
 
     try {
       final results = await Future.wait([
-        _vacanciesRepository.obtenerVacantesActivas(),
-        _swipesRepository.obtenerSwipesCandidato(usuarioId),
+        _getActiveVacancies(),
+        _getCandidateSwipes(usuarioId),
       ]);
 
       final activas = results[0] as List<Vacancy>;
@@ -88,7 +93,10 @@ class SwipesProvider extends ChangeNotifier {
       _error = null;
     } catch (e) {
       _loading = false;
-      _error = VacanciesErrorMapper.map(e);
+      _error = failureMessage(
+        e,
+        fallback: 'Ocurrió un error al procesar la vacante, intenta de nuevo',
+      );
     }
     notifyListeners();
   }
@@ -131,10 +139,10 @@ class SwipesProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final created = await _swipesRepository.registrarSwipe(
-        usuarioId: usuarioId,
-        vacanteId: vacanteId,
-        direccion: direccion,
+      final created = await _registerSwipe(
+        userId: usuarioId,
+        vacancyId: vacanteId,
+        direction: direccion,
       );
       final recordWithVacancy = created.copyWith(vacante: vacante);
 
@@ -155,7 +163,10 @@ class SwipesProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _submitting = false;
-      _error = VacanciesErrorMapper.map(e);
+      _error = failureMessage(
+        e,
+        fallback: 'Ocurrió un error al procesar la vacante, intenta de nuevo',
+      );
       notifyListeners();
       return false;
     }
@@ -173,7 +184,7 @@ class SwipesProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _swipesRepository.eliminarSwipe(swipe.id);
+      await _deleteSwipe(swipe.id);
 
       _swipes = _swipes.where((s) => s.id != swipe.id).toList();
       _deck = [vacante, ..._deck.where((v) => v.id != vacante.id)];
@@ -185,7 +196,10 @@ class SwipesProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _submitting = false;
-      _error = VacanciesErrorMapper.map(e);
+      _error = failureMessage(
+        e,
+        fallback: 'Ocurrió un error al procesar la vacante, intenta de nuevo',
+      );
       notifyListeners();
       return false;
     }
@@ -199,10 +213,14 @@ class SwipesProvider extends ChangeNotifier {
     if (candidate == null) return list;
 
     list.sort((a, b) {
-      final scoreA =
-          calculateVacancyAffinity(vacante: a, candidate: candidate).score;
-      final scoreB =
-          calculateVacancyAffinity(vacante: b, candidate: candidate).score;
+      final scoreA = calculateVacancyAffinity(
+        vacante: a,
+        candidate: candidate,
+      ).score;
+      final scoreB = calculateVacancyAffinity(
+        vacante: b,
+        candidate: candidate,
+      ).score;
       return scoreB.compareTo(scoreA);
     });
     return list;

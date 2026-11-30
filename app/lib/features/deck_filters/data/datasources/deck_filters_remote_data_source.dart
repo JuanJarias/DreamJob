@@ -1,7 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/entities/deck_filters.dart';
+import '../models/deck_filters_model.dart';
 
-abstract class DeckFiltersRepository {
+abstract class DeckFiltersRemoteDataSource {
   Future<List<BlockedCompany>> fetchBlockedCompanies(String userId);
 
   Future<BlockedCompany> blockCompany({
@@ -22,8 +23,8 @@ abstract class DeckFiltersRepository {
   });
 }
 
-class SupabaseDeckFiltersRepository implements DeckFiltersRepository {
-  SupabaseDeckFiltersRepository({SupabaseClient? client})
+class DeckFiltersRemoteDataSourceImpl implements DeckFiltersRemoteDataSource {
+  DeckFiltersRemoteDataSourceImpl({SupabaseClient? client})
     : _providedClient = client;
 
   final SupabaseClient? _providedClient;
@@ -39,7 +40,7 @@ class SupabaseDeckFiltersRepository implements DeckFiltersRepository {
         .order('created_at', ascending: false);
 
     return (response as List<dynamic>)
-        .map((item) => BlockedCompany.fromMap(item as Map<String, dynamic>))
+        .map((item) => BlockedCompanyModel.fromMap(item as Map<String, dynamic>))
         .toList();
   }
 
@@ -53,7 +54,7 @@ class SupabaseDeckFiltersRepository implements DeckFiltersRepository {
         .upsert(company.toInsertMap(userId))
         .select()
         .single();
-    return BlockedCompany.fromMap(response);
+    return BlockedCompanyModel.fromMap(response);
   }
 
   @override

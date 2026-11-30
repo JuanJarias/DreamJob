@@ -1,10 +1,7 @@
 import 'dart:io';
 
 import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
-import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
 import 'package:dreamjob/main.dart';
-import 'package:dreamjob/features/swipes/presentation/providers/swipes_provider.dart';
-import 'package:dreamjob/features/vacancies/presentation/providers/vacancies_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -12,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'fakes/fake_auth_repository.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
+import 'helpers/providers.dart';
 
 void main() {
   for (final role in UserRole.values) {
@@ -19,9 +17,9 @@ void main() {
       tester,
     ) async {
       final repository = _SessionRepository(role);
-      final auth = AuthProvider(repository: repository);
-      final vacancies = VacanciesProvider(repository: FakeVacanciesRepository());
-      final swipes = SwipesProvider(
+      final auth = buildAuthProvider(repository: repository);
+      final vacancies = buildVacanciesProvider(repository: FakeVacanciesRepository());
+      final swipes = buildSwipesProvider(
         swipesRepository: FakeSwipesRepository(),
         vacanciesRepository: FakeVacanciesRepository(),
       );
@@ -64,15 +62,15 @@ void main() {
     final repository = _SessionRepository(UserRole.candidato)
       ..failProfile = true
       ..failSignOut = true;
-    final auth = AuthProvider(repository: repository);
+    final auth = buildAuthProvider(repository: repository);
     addTearDown(auth.dispose);
     await tester.pumpWidget(
       DreamJobApp(
         authProvider: auth,
-        vacanciesProvider: VacanciesProvider(
+        vacanciesProvider: buildVacanciesProvider(
           repository: FakeVacanciesRepository(),
         ),
-        swipesProvider: SwipesProvider(
+        swipesProvider: buildSwipesProvider(
           swipesRepository: FakeSwipesRepository(),
           vacanciesRepository: FakeVacanciesRepository(),
         ),
@@ -89,15 +87,15 @@ void main() {
 
     repository.failProfile = false;
     await tester.pumpWidget(const SizedBox.shrink());
-    final reopened = AuthProvider(repository: repository);
+    final reopened = buildAuthProvider(repository: repository);
     addTearDown(reopened.dispose);
     await tester.pumpWidget(
       DreamJobApp(
         authProvider: reopened,
-        vacanciesProvider: VacanciesProvider(
+        vacanciesProvider: buildVacanciesProvider(
           repository: FakeVacanciesRepository(),
         ),
-        swipesProvider: SwipesProvider(
+        swipesProvider: buildSwipesProvider(
           swipesRepository: FakeSwipesRepository(),
           vacanciesRepository: FakeVacanciesRepository(),
         ),
@@ -115,15 +113,15 @@ void main() {
   ) async {
     final repository = _SessionRepository(UserRole.candidato)
       ..failSignOut = true;
-    final auth = AuthProvider(repository: repository);
+    final auth = buildAuthProvider(repository: repository);
     addTearDown(auth.dispose);
     await tester.pumpWidget(
       DreamJobApp(
         authProvider: auth,
-        vacanciesProvider: VacanciesProvider(
+        vacanciesProvider: buildVacanciesProvider(
           repository: FakeVacanciesRepository(),
         ),
-        swipesProvider: SwipesProvider(
+        swipesProvider: buildSwipesProvider(
           swipesRepository: FakeSwipesRepository(),
           vacanciesRepository: FakeVacanciesRepository(),
         ),

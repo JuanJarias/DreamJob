@@ -1,8 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../auth/domain/entities/profiles.dart';
 import '../../domain/entities/interview.dart';
+import '../models/interview_model.dart';
 
-abstract class InterviewsRepository {
+abstract class InterviewsRemoteDataSource {
   Future<List<InterviewRecord>> obtenerEntrevistasUsuario({
     required String userId,
     required UserRole role,
@@ -43,8 +44,8 @@ abstract class InterviewsRepository {
   });
 }
 
-class SupabaseInterviewsRepository implements InterviewsRepository {
-  SupabaseInterviewsRepository({SupabaseClient? client})
+class InterviewsRemoteDataSourceImpl implements InterviewsRemoteDataSource {
+  InterviewsRemoteDataSourceImpl({SupabaseClient? client})
       : _providedClient = client;
 
   final SupabaseClient? _providedClient;
@@ -85,7 +86,7 @@ class SupabaseInterviewsRepository implements InterviewsRepository {
     }
 
     return rows
-        .map((raw) => InterviewRecord.fromMap(raw as Map<String, dynamic>))
+        .map((raw) => InterviewRecordModel.fromMap(raw as Map<String, dynamic>))
         .toList();
   }
 
@@ -98,7 +99,7 @@ class SupabaseInterviewsRepository implements InterviewsRepository {
         .eq('id', id)
         .single();
 
-    return InterviewRecord.fromMap(response);
+    return InterviewRecordModel.fromMap(response);
   }
 
   @override

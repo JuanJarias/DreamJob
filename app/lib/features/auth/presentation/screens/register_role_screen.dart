@@ -20,9 +20,7 @@ class RegisterRoleScreen extends StatelessWidget {
       appBar: FrostedTop(
         leading: Padding(
           padding: const EdgeInsets.only(left: 8),
-          child: Center(
-            child: CircleBack(onTap: () => _goBack(context)),
-          ),
+          child: Center(child: CircleBack(onTap: () => _goBack(context))),
         ),
         title: const Text(
           'Crear cuenta',
@@ -63,7 +61,8 @@ class RegisterRoleScreen extends StatelessWidget {
                 description:
                     'Busco prácticas profesionales o vacantes que encajen con mi perfil.',
                 icon: Icons.person_outline,
-                onTap: () => Navigator.pushNamed(context, '/register/candidato'),
+                onTap: () =>
+                    Navigator.pushNamed(context, '/register/candidato'),
               ),
               const SizedBox(height: 16),
               _RoleOptionCard(
@@ -71,7 +70,8 @@ class RegisterRoleScreen extends StatelessWidget {
                 description:
                     'Represento a una empresa y busco conectar con talento compatible.',
                 icon: Icons.business_outlined,
-                onTap: () => Navigator.pushNamed(context, '/register/reclutador'),
+                onTap: () =>
+                    Navigator.pushNamed(context, '/register/reclutador'),
               ),
               const Spacer(),
               SecondaryPill(
@@ -143,11 +143,7 @@ class _RoleOptionCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(
-              Icons.chevron_right,
-              color: DjColors.muted,
-              size: 22,
-            ),
+            const Icon(Icons.chevron_right, color: DjColors.muted, size: 22),
           ],
         ),
       ),

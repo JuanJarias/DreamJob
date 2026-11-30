@@ -108,11 +108,7 @@ class _RegisterCandidateScreenState extends State<RegisterCandidateScreen> {
       appBar: FrostedTop(
         leading: Padding(
           padding: const EdgeInsets.only(left: 8),
-          child: Center(
-            child: CircleBack(
-              onTap: _goBack,
-            ),
-          ),
+          child: Center(child: CircleBack(onTap: _goBack)),
         ),
         title: const Text(
           'Registro de candidato',
@@ -133,7 +129,8 @@ class _RegisterCandidateScreenState extends State<RegisterCandidateScreen> {
               children: [
                 const SectionHead(
                   title: 'Crea tu perfil de candidato',
-                  sub: 'Completa tus datos básicos para explorar oportunidades.',
+                  sub:
+                      'Completa tus datos básicos para explorar oportunidades.',
                 ),
                 const SizedBox(height: 20),
                 DjCard(

@@ -1,18 +1,31 @@
 import 'package:flutter/foundation.dart';
 import '../../../vacancies/domain/entities/vacancy.dart';
 import '../../domain/services/ats_scorer.dart';
-import '../../data/datasources/career_agent_remote_data_source.dart';
 import '../../domain/entities/career_agent.dart';
-import '../../data/agent_error_mapper.dart';
+import '../../../../core/error/failure.dart';
+import '../../domain/usecases/get_base_resume_usecase.dart';
+import '../../domain/usecases/save_base_resume_usecase.dart';
+import '../../domain/usecases/tailor_documents_usecase.dart';
+import '../../domain/usecases/save_tailored_documents_usecase.dart';
+import '../../domain/usecases/log_ats_action_usecase.dart';
 
 const int maxBaseResumeLength = 12000;
 
 /// Tailors the base resume and a cover letter to one vacancy (#52).
 class DocumentsAgentProvider extends ChangeNotifier {
-  DocumentsAgentProvider({CareerAgentRepository? repository})
-    : _repository = repository ?? SupabaseCareerAgentRepository();
+  DocumentsAgentProvider({
+    required this._getBaseResume,
+    required this._saveBaseResume,
+    required this._tailorDocuments,
+    required this._saveTailoredDocuments,
+    required this._logAtsAction,
+  });
 
-  final CareerAgentRepository _repository;
+  final GetBaseResumeUseCase _getBaseResume;
+  final SaveBaseResumeUseCase _saveBaseResume;
+  final TailorDocumentsUseCase _tailorDocuments;
+  final SaveTailoredDocumentsUseCase _saveTailoredDocuments;
+  final LogAtsActionUseCase _logAtsAction;
 
   String? _loadedUserId;
   String? _baseResume;
@@ -54,10 +67,10 @@ class DocumentsAgentProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      _baseResume = await _repository.fetchBaseResume(userId);
+      _baseResume = await _getBaseResume(userId);
       _loadedUserId = userId;
     } catch (e) {
-      _error = mapAgentError(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos cargar tu hoja de vida base, intenta de nuevo',
       );
@@ -87,7 +100,7 @@ class DocumentsAgentProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      await _repository.saveBaseResume(userId: userId, text: trimmed);
+      await _saveBaseResume(userId: userId, text: trimmed);
       _baseResume = trimmed;
       _loadedUserId = userId;
       _savingResume = false;
@@ -95,7 +108,7 @@ class DocumentsAgentProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _savingResume = false;
-      _error = mapAgentError(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos guardar tu hoja de vida, intenta de nuevo',
       );
@@ -126,7 +139,7 @@ class DocumentsAgentProvider extends ChangeNotifier {
     final initial = scoreDocument(document: base, keywords: keywords);
 
     try {
-      final documents = await _repository.tailorDocuments(vacancyId);
+      final documents = await _tailorDocuments(vacancyId);
       final tailored = scoreDocument(
         document: documents.resume,
         keywords: keywords,
@@ -148,7 +161,7 @@ class DocumentsAgentProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _tailoring = false;
-      _error = mapAgentError(
+      _error = failureMessage(
         e,
         fallback: 'El agente no pudo adaptar tus documentos, intenta de nuevo',
       );
@@ -165,7 +178,7 @@ class DocumentsAgentProvider extends ChangeNotifier {
     required AtsScore tailored,
   }) async {
     try {
-      await _repository.saveTailoredDocuments(
+      await _saveTailoredDocuments(
         userId: userId,
         vacancyId: vacancy.id!,
         documents: documents,
@@ -174,7 +187,7 @@ class DocumentsAgentProvider extends ChangeNotifier {
         covered: tailored.covered,
         missing: tailored.missing,
       );
-      await _repository.logAction(
+      await _logAtsAction(
         userId: userId,
         vacancyId: vacancy.id,
         action: AtsLogActions.documentsTailored,

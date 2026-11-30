@@ -13,25 +13,6 @@ class BlockedCompany {
     this.blockedAt,
   });
 
-  factory BlockedCompany.fromMap(Map<String, dynamic> map) {
-    return BlockedCompany(
-      companyId: map['empresa_id'] as String,
-      companyName: map['empresa_nombre'] as String,
-      companyMonogram: map['empresa_monograma'] as String,
-      blockedAt: map['created_at'] == null
-          ? null
-          : DateTime.tryParse(map['created_at'] as String),
-    );
-  }
-
-  Map<String, dynamic> toInsertMap(String userId) {
-    return {
-      'usuario_id': userId,
-      'empresa_id': companyId,
-      'empresa_nombre': companyName,
-      'empresa_monograma': companyMonogram,
-    };
-  }
 }
 
 /// Rules that remove vacancies from the candidate deck before they are shown.

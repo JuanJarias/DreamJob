@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'fakes/fake_applications_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const techFlutter =
@@ -75,7 +76,7 @@ void main() {
           empresaMonograma: 'NT',
         );
       fakeRepo = FakeApplicationsRepository();
-      appsProvider = ApplicationsProvider(repository: fakeRepo);
+      appsProvider = buildApplicationsProvider(repository: fakeRepo);
     });
 
     Widget buildApp() {

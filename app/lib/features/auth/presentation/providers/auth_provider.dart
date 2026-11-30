@@ -1,25 +1,72 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'
-    show AuthChangeEvent, AuthState, User;
-import '../../../../core/error/auth_error_mapper.dart';
-import '../../data/datasources/auth_remote_data_source.dart';
 import '../../domain/entities/profiles.dart';
 import '../../../vacancies/domain/entities/technology.dart';
+import '../../../../core/error/failure.dart';
+import '../../domain/entities/auth_session.dart';
+import '../../domain/usecases/get_current_session_usecase.dart';
+import '../../domain/usecases/watch_auth_changes_usecase.dart';
+import '../../domain/usecases/sign_in_usecase.dart';
+import '../../domain/usecases/sign_up_usecase.dart';
+import '../../domain/usecases/sign_out_usecase.dart';
+import '../../domain/usecases/sign_in_with_google_usecase.dart';
+import '../../domain/usecases/connect_google_account_usecase.dart';
+import '../../domain/usecases/find_candidate_profile_usecase.dart';
+import '../../domain/usecases/save_user_role_usecase.dart';
+import '../../domain/usecases/create_candidate_profile_usecase.dart';
+import '../../domain/usecases/get_candidate_profile_usecase.dart';
+import '../../domain/usecases/get_recruiter_profile_usecase.dart';
+import '../../domain/usecases/register_recruiter_usecase.dart';
+import '../../domain/usecases/update_candidate_profile_usecase.dart';
+import '../../domain/usecases/update_candidate_preferences_usecase.dart';
+import '../../domain/usecases/update_recruiter_profile_usecase.dart';
+
+const String _unexpectedError = 'Ocurrió un error inesperado, intenta de nuevo';
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({AuthRepository? repository})
-    : _repository = repository ?? SupabaseAuthRepository() {
-    _authSubscription = _repository.authStateChanges.listen(
+  AuthProvider({
+    required this._getCurrentSession,
+    required this._watchAuthChanges,
+    required this._signIn,
+    required this._signUp,
+    required this._signOut,
+    required this._signInWithGoogle,
+    required this._connectGoogleAccount,
+    required this._findCandidateProfile,
+    required this._saveUserRole,
+    required this._createCandidateProfile,
+    required this._getCandidateProfile,
+    required this._getRecruiterProfile,
+    required this._registerRecruiter,
+    required this._updateCandidateProfile,
+    required this._updateCandidatePreferences,
+    required this._updateRecruiterProfile,
+  }) {
+    _authSubscription = _watchAuthChanges().listen(
       _onAuthStateChange,
       onError: (Object _) {},
     );
     unawaited(_restoreSession());
   }
 
-  final AuthRepository _repository;
-  StreamSubscription<AuthState>? _authSubscription;
+  final GetCurrentSessionUseCase _getCurrentSession;
+  final WatchAuthChangesUseCase _watchAuthChanges;
+  final SignInUseCase _signIn;
+  final SignUpUseCase _signUp;
+  final SignOutUseCase _signOut;
+  final SignInWithGoogleUseCase _signInWithGoogle;
+  final ConnectGoogleAccountUseCase _connectGoogleAccount;
+  final FindCandidateProfileUseCase _findCandidateProfile;
+  final SaveUserRoleUseCase _saveUserRole;
+  final CreateCandidateProfileUseCase _createCandidateProfile;
+  final GetCandidateProfileUseCase _getCandidateProfile;
+  final GetRecruiterProfileUseCase _getRecruiterProfile;
+  final RegisterRecruiterUseCase _registerRecruiter;
+  final UpdateCandidateProfileUseCase _updateCandidateProfile;
+  final UpdateCandidatePreferencesUseCase _updateCandidatePreferences;
+  final UpdateRecruiterProfileUseCase _updateRecruiterProfile;
+  StreamSubscription<AuthChange>? _authSubscription;
   GoogleSignupDraft? _pendingGoogleSignup;
   String? _googleAccessToken;
   bool _resolvingGoogleUser = false;
@@ -54,7 +101,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _restoreSession() async {
-    final session = _repository.currentSession;
+    final session = _getCurrentSession();
     if (session == null) {
       _loading = false;
       notifyListeners();
@@ -64,15 +111,15 @@ class AuthProvider extends ChangeNotifier {
     _captureGoogleToken(session.providerToken);
 
     try {
-      if (_isGoogleUserWithoutRole(session.user)) {
+      if (session.user.isGoogleUserWithoutRole) {
         await _resolveGoogleUser(session.user);
       } else {
-        final role = _rolDesdeMetadata(session.user.userMetadata);
+        final role = _roleOf(session.user);
         await _cargarPerfil(role, session.user.id);
       }
     } catch (error) {
       // Un fallo de red al cargar el perfil no debe borrar la sesión persistida.
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
       _role = null;
       _candidate = null;
       _recruiter = null;
@@ -95,15 +142,11 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await _repository.signIn(
-        email: normalizedEmail,
-        password: password,
-      );
-      final user = response.user;
+      final user = await _signIn(email: normalizedEmail, password: password);
       if (user == null) {
         throw Exception('No se pudo iniciar sesión');
       }
-      final role = _rolDesdeMetadata(user.userMetadata);
+      final role = _roleOf(user);
       await _cargarPerfil(role, user.id);
       _loading = false;
       _error = null;
@@ -111,7 +154,7 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } catch (error) {
       _loading = false;
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
       notifyListeners();
       return false;
     }
@@ -145,12 +188,11 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await _repository.signUp(
+      final user = await _signUp(
         email: normalizedEmail,
         password: password,
-        data: {'role': UserRole.candidato.name},
+        role: UserRole.candidato,
       );
-      final user = response.user;
       if (user == null) {
         throw Exception('No se pudo crear la cuenta');
       }
@@ -166,7 +208,7 @@ class AuthProvider extends ChangeNotifier {
             ? null
             : trimmedResumen,
       );
-      await _repository.crearUsuario(profile.toMap());
+      await _createCandidateProfile(profile);
 
       _role = UserRole.candidato;
       _candidate = profile;
@@ -177,7 +219,7 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } catch (error) {
       _loading = false;
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
       notifyListeners();
       return false;
     }
@@ -213,22 +255,21 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await _repository.signUp(
+      final user = await _signUp(
         email: normalizedEmail,
         password: password,
-        data: {'role': UserRole.reclutador.name},
+        role: UserRole.reclutador,
       );
-      final user = response.user;
       if (user == null) {
         throw Exception('No se pudo crear la cuenta');
       }
 
-      await _repository.registrarReclutador(
-        nombre: nombre.trim(),
+      await _registerRecruiter(
+        name: nombre.trim(),
         email: normalizedEmail,
-        empresaNombre: empresaNombre.trim(),
-        empresaDescripcion: empresaDescripcion.trim(),
-        empresaMonograma: empresaMonograma.trim().toUpperCase(),
+        companyName: empresaNombre.trim(),
+        companyDescription: empresaDescripcion.trim(),
+        companyMonogram: empresaMonograma.trim().toUpperCase(),
       );
 
       await _cargarPerfil(UserRole.reclutador, user.id);
@@ -238,7 +279,7 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } catch (error) {
       _loading = false;
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
       notifyListeners();
       return false;
     }
@@ -279,16 +320,14 @@ class AuthProvider extends ChangeNotifier {
     try {
       final sanitizedResumen =
           (trimmedResumen == null || trimmedResumen.isEmpty)
-              ? null
-              : trimmedResumen;
+          ? null
+          : trimmedResumen;
 
-      await _repository.actualizarUsuario(
-        id: current.id,
-        datos: {
-          'nombre': trimmedNombre,
-          'ciudad': trimmedCiudad,
-          'resumen_perfil': sanitizedResumen,
-        },
+      await _updateCandidateProfile(
+        userId: current.id,
+        name: trimmedNombre,
+        city: trimmedCiudad,
+        summary: sanitizedResumen,
       );
 
       _candidate = current.copyWith(
@@ -302,7 +341,7 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } catch (error) {
       _loading = false;
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
       notifyListeners();
       return false;
     }
@@ -338,12 +377,12 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.actualizarPreferenciasCandidato(
-        id: current.id,
-        modalidadPreferida: modalidadPreferida,
-        salarioMinimo: salarioMinimo,
+      await _updateCandidatePreferences(
+        userId: current.id,
+        preferredModality: modalidadPreferida,
+        minimumSalary: salarioMinimo,
         seniority: seniority,
-        tecnologiaIds: tecnologias.map((t) => t.id).toList(),
+        technologyIds: tecnologias.map((t) => t.id).toList(),
       );
 
       _candidate = current.copyWith(
@@ -359,7 +398,7 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } catch (error) {
       _loading = false;
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
       notifyListeners();
       return false;
     }
@@ -412,13 +451,13 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.actualizarReclutadorYEmpresa(
-        reclutadorId: current.id,
-        nombre: trimmedNombre,
-        empresaId: current.empresa.id,
-        empresaNombre: trimmedEmpresaNombre,
-        empresaDescripcion: trimmedEmpresaDesc,
-        empresaMonograma: trimmedMonograma,
+      await _updateRecruiterProfile(
+        recruiterId: current.id,
+        name: trimmedNombre,
+        companyId: current.empresa.id,
+        companyName: trimmedEmpresaNombre,
+        companyDescription: trimmedEmpresaDesc,
+        companyMonogram: trimmedMonograma,
       );
 
       _recruiter = RecruiterProfile(
@@ -438,7 +477,7 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } catch (error) {
       _loading = false;
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
       notifyListeners();
       return false;
     }
@@ -449,11 +488,11 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _awaitingGoogleRedirect = true;
-      await _repository.signInWithGoogle();
+      await _signInWithGoogle();
       return true;
     } catch (error) {
       _awaitingGoogleRedirect = false;
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
       notifyListeners();
       return false;
     }
@@ -463,10 +502,10 @@ class AuthProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      await _repository.connectGoogleAccount();
+      await _connectGoogleAccount();
       return true;
     } catch (error) {
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
       notifyListeners();
       return false;
     }
@@ -511,8 +550,8 @@ class AuthProvider extends ChangeNotifier {
             ? null
             : trimmedResumen,
       );
-      await _repository.crearUsuario(profile.toMap());
-      await _repository.saveRoleMetadata(UserRole.candidato.name);
+      await _createCandidateProfile(profile);
+      await _saveUserRole(UserRole.candidato);
 
       _role = UserRole.candidato;
       _candidate = profile;
@@ -523,7 +562,7 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } catch (error) {
       _loading = false;
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
       notifyListeners();
       return false;
     }
@@ -534,35 +573,35 @@ class AuthProvider extends ChangeNotifier {
     await signOut();
   }
 
-  void _onAuthStateChange(AuthState state) {
-    final session = state.session;
+  void _onAuthStateChange(AuthChange change) {
+    final session = change.session;
     if (session == null) return;
     if (_captureGoogleToken(session.providerToken)) {
       notifyListeners();
     }
-    if (state.event != AuthChangeEvent.signedIn) return;
+    if (change.type != AuthChangeType.signedIn) return;
     if (_role != null || _resolvingGoogleUser) return;
     // Password sign-ins load their own profile, so only the Google redirect
     // (or a Google account that has no role yet) is handled here.
-    if (!_awaitingGoogleRedirect && !_isGoogleUserWithoutRole(session.user)) {
+    if (!_awaitingGoogleRedirect && !session.user.isGoogleUserWithoutRole) {
       return;
     }
     _awaitingGoogleRedirect = false;
     unawaited(_completeGoogleSignIn(session.user));
   }
 
-  Future<void> _completeGoogleSignIn(User user) async {
+  Future<void> _completeGoogleSignIn(AuthUser user) async {
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      if (_isGoogleUserWithoutRole(user)) {
+      if (user.isGoogleUserWithoutRole) {
         await _resolveGoogleUser(user);
       } else {
-        await _cargarPerfil(_rolDesdeMetadata(user.userMetadata), user.id);
+        await _cargarPerfil(_roleOf(user), user.id);
       }
     } catch (error) {
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
     }
     _loading = false;
     notifyListeners();
@@ -570,27 +609,21 @@ class AuthProvider extends ChangeNotifier {
 
   /// A Google account without a role is either a returning candidate or a new
   /// one that still has to fill in the mandatory profile fields.
-  Future<void> _resolveGoogleUser(User user) async {
+  Future<void> _resolveGoogleUser(AuthUser user) async {
     _resolvingGoogleUser = true;
     try {
-      final existing = await _repository.fetchCandidateIfExists(user.id);
+      final existing = await _findCandidateProfile(user.id);
       if (existing != null) {
-        await _repository.saveRoleMetadata(UserRole.candidato.name);
-        _candidate = CandidateProfile.fromMap(existing);
+        await _saveUserRole(UserRole.candidato);
+        _candidate = existing;
         _recruiter = null;
         _role = UserRole.candidato;
         return;
       }
-      final metadata = user.userMetadata ?? const <String, dynamic>{};
-      final email = (user.email ?? metadata['email'] as String? ?? '')
-          .trim()
-          .toLowerCase();
-      final nombre =
-          (metadata['full_name'] ?? metadata['name']) as String? ?? email;
       _pendingGoogleSignup = GoogleSignupDraft(
         userId: user.id,
-        email: email,
-        nombre: nombre.trim(),
+        email: user.email,
+        nombre: (user.fullName ?? user.email).trim(),
       );
     } finally {
       _resolvingGoogleUser = false;
@@ -603,17 +636,6 @@ class AuthProvider extends ChangeNotifier {
     }
     _googleAccessToken = token;
     return true;
-  }
-
-  bool _isGoogleUser(User user) {
-    final provider = user.appMetadata['provider'];
-    final providers = user.appMetadata['providers'];
-    return provider == 'google' ||
-        (providers is List && providers.contains('google'));
-  }
-
-  bool _isGoogleUserWithoutRole(User user) {
-    return _isGoogleUser(user) && user.userMetadata?['role'] == null;
   }
 
   @override
@@ -629,14 +651,14 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.signOut();
+      await _signOut();
       _role = null;
       _candidate = null;
       _recruiter = null;
       _pendingGoogleSignup = null;
       _googleAccessToken = null;
     } catch (error) {
-      _error = AuthErrorMapper.map(error);
+      _error = failureMessage(error, fallback: _unexpectedError);
     } finally {
       _loading = false;
       notifyListeners();
@@ -645,23 +667,21 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> _cargarPerfil(UserRole role, String userId) async {
     if (role == UserRole.candidato) {
-      final datos = await _repository.obtenerUsuario(userId);
-      _candidate = CandidateProfile.fromMap(datos);
+      _candidate = await _getCandidateProfile(userId);
       _recruiter = null;
     } else {
-      final datos = await _repository.obtenerReclutadorConEmpresa(userId);
-      _recruiter = RecruiterProfile.fromMap(datos);
+      _recruiter = await _getRecruiterProfile(userId);
       _candidate = null;
     }
     _role = role;
   }
 
-  UserRole _rolDesdeMetadata(Map<String, dynamic>? metadata) {
-    final valor = metadata?['role'] as String?;
-    if (valor == null) {
+  UserRole _roleOf(AuthUser user) {
+    final value = user.role;
+    if (value == null) {
       throw Exception('El usuario no tiene un rol asignado');
     }
-    return UserRole.values.byName(valor);
+    return UserRole.values.byName(value);
   }
 }
 

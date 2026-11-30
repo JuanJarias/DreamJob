@@ -114,8 +114,10 @@ class _CompleteGoogleSignupScreenState
                   DjCard(
                     child: Row(
                       children: [
-                        const Icon(Icons.verified_user_outlined,
-                            color: DjColors.green),
+                        const Icon(
+                          Icons.verified_user_outlined,
+                          color: DjColors.green,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -172,7 +174,8 @@ class _CompleteGoogleSignupScreenState
                       const SizedBox(height: 16),
                       AuthTextField(
                         label: 'Resumen de perfil (opcional)',
-                        hint: 'Cuéntanos brevemente sobre ti (máx. 280 caracteres)',
+                        hint:
+                            'Cuéntanos brevemente sobre ti (máx. 280 caracteres)',
                         controller: _summaryController,
                         maxLines: 3,
                         maxLength: 280,

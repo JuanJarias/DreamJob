@@ -3,6 +3,7 @@ import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart
 import 'package:dreamjob/features/career_agent/domain/services/ats_scorer.dart';
 import 'package:dreamjob/features/career_agent/domain/services/faq_matcher.dart';
 import 'package:dreamjob/features/career_agent/domain/entities/career_agent.dart';
+import 'package:dreamjob/features/career_agent/data/career_agent_exception.dart';
 import 'package:dreamjob/features/career_agent/presentation/screens/ats_log_screen.dart';
 import 'package:dreamjob/features/career_agent/presentation/screens/form_autofill_screen.dart';
 import 'package:dreamjob/features/career_agent/presentation/screens/tailor_documents_screen.dart';
@@ -18,6 +19,7 @@ import 'fakes/fake_career_agent_repository.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const vacancy = Vacancy(
@@ -101,7 +103,7 @@ void main() {
 
   group('#52 DocumentsAgentProvider', () {
     test('Needs a base resume before tailoring', () async {
-      final provider = DocumentsAgentProvider(
+      final provider = buildDocumentsAgentProvider(
         repository: FakeCareerAgentRepository(),
       );
       await provider.loadBaseResume('cand-1');
@@ -116,7 +118,7 @@ void main() {
       final repo = FakeCareerAgentRepository(
         baseResume: 'Desarrollador móvil con experiencia en Dart.',
       );
-      final provider = DocumentsAgentProvider(repository: repo);
+      final provider = buildDocumentsAgentProvider(repository: repo);
       await provider.loadBaseResume('cand-1');
 
       expect(await provider.tailor(userId: 'cand-1', vacancy: vacancy), isTrue);
@@ -134,7 +136,7 @@ void main() {
     test('Keeps the documents when the history cannot be saved', () async {
       final repo = FakeCareerAgentRepository(baseResume: 'CV base')
         ..failSaves = true;
-      final provider = DocumentsAgentProvider(repository: repo);
+      final provider = buildDocumentsAgentProvider(repository: repo);
       await provider.loadBaseResume('cand-1');
 
       expect(await provider.tailor(userId: 'cand-1', vacancy: vacancy), isTrue);
@@ -148,7 +150,7 @@ void main() {
           'agent_not_configured',
           'El agente de IA no está configurado en el servidor',
         );
-      final provider = DocumentsAgentProvider(repository: repo);
+      final provider = buildDocumentsAgentProvider(repository: repo);
       await provider.loadBaseResume('cand-1');
 
       await provider.tailor(userId: 'cand-1', vacancy: vacancy);
@@ -172,7 +174,7 @@ void main() {
             ),
           ],
         );
-        final provider = FormAgentProvider(repository: repo);
+        final provider = buildFormAgentProvider(repository: repo);
 
         final ok = await provider.draftAnswers(
           userId: 'cand-1',
@@ -201,7 +203,7 @@ void main() {
     test('Blocks the submission until placeholders are completed', () async {
       final repo = FakeCareerAgentRepository()
         ..draftError = Exception('Simulated agent failure');
-      final provider = FormAgentProvider(repository: repo);
+      final provider = buildFormAgentProvider(repository: repo);
 
       expect(
         await provider.draftAnswers(
@@ -241,8 +243,8 @@ void main() {
           candidateId: 'cand-1',
         );
       repo = FakeCareerAgentRepository();
-      documents = DocumentsAgentProvider(repository: repo);
-      forms = FormAgentProvider(repository: repo);
+      documents = buildDocumentsAgentProvider(repository: repo);
+      forms = buildFormAgentProvider(repository: repo);
     });
 
     Widget wrap(Widget home) {
@@ -254,7 +256,7 @@ void main() {
           ),
           ChangeNotifierProvider<FormAgentProvider>.value(value: forms),
           ChangeNotifierProvider<SwipesProvider>(
-            create: (_) => SwipesProvider(
+            create: (_) => buildSwipesProvider(
               swipesRepository: FakeSwipesRepository(),
               vacanciesRepository: FakeVacanciesRepository(),
             ),

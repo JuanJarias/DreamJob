@@ -13,6 +13,7 @@ import 'fakes/fake_applications_repository.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const empA = CompanyProfile(
@@ -76,8 +77,8 @@ void main() {
         );
       fakeAppsRepo = FakeApplicationsRepository();
       fakeSwipesRepo = FakeSwipesRepository();
-      appsProvider = ApplicationsProvider(repository: fakeAppsRepo);
-      swipesProvider = SwipesProvider(
+      appsProvider = buildApplicationsProvider(repository: fakeAppsRepo);
+      swipesProvider = buildSwipesProvider(
         swipesRepository: fakeSwipesRepo,
         vacanciesRepository: FakeVacanciesRepository(
           vacantesIniciales: [vacRev, vacMatch, vacClosed],

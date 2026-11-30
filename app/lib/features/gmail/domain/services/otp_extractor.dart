@@ -30,8 +30,10 @@ String? extractVerificationCode(String text) {
       (keyword.start - _windowBefore).clamp(0, normalized.length),
       keyword.start,
     );
-    final codesBefore =
-        _candidate.allMatches(before).map((m) => m.group(1)!).where(_isCode);
+    final codesBefore = _candidate
+        .allMatches(before)
+        .map((m) => m.group(1)!)
+        .where(_isCode);
     if (codesBefore.isNotEmpty) return codesBefore.last;
   }
   return null;

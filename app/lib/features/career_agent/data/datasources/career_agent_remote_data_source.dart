@@ -1,7 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/entities/career_agent.dart';
+import '../career_agent_exception.dart';
+import '../models/career_agent_model.dart';
 
-abstract class CareerAgentRepository {
+abstract class CareerAgentRemoteDataSource {
   Future<String?> fetchBaseResume(String userId);
 
   Future<void> saveBaseResume({required String userId, required String text});
@@ -45,8 +47,8 @@ abstract class CareerAgentRepository {
   Future<List<AtsLogEntry>> fetchAtsLog(String userId);
 }
 
-class SupabaseCareerAgentRepository implements CareerAgentRepository {
-  SupabaseCareerAgentRepository({SupabaseClient? client})
+class CareerAgentRemoteDataSourceImpl implements CareerAgentRemoteDataSource {
+  CareerAgentRemoteDataSourceImpl({SupabaseClient? client})
     : _providedClient = client;
 
   final SupabaseClient? _providedClient;
@@ -104,7 +106,7 @@ class SupabaseCareerAgentRepository implements CareerAgentRepository {
       'action': 'tailor_documents',
       'vacancy_id': vacancyId,
     });
-    return TailoredDocuments.fromMap(data);
+    return TailoredDocumentsModel.fromMap(data);
   }
 
   @override
@@ -152,7 +154,7 @@ class SupabaseCareerAgentRepository implements CareerAgentRepository {
         .eq('usuario_id', userId)
         .order('updated_at', ascending: false);
     return (response as List<dynamic>)
-        .map((item) => FrequentAnswer.fromMap(item as Map<String, dynamic>))
+        .map((item) => FrequentAnswerModel.fromMap(item as Map<String, dynamic>))
         .toList();
   }
 
@@ -186,7 +188,7 @@ class SupabaseCareerAgentRepository implements CareerAgentRepository {
           .select()
           .single();
     }
-    return FrequentAnswer.fromMap(response);
+    return FrequentAnswerModel.fromMap(response);
   }
 
   @override
@@ -218,7 +220,7 @@ class SupabaseCareerAgentRepository implements CareerAgentRepository {
         .order('created_at', ascending: false)
         .limit(100);
     return (response as List<dynamic>)
-        .map((item) => AtsLogEntry.fromMap(item as Map<String, dynamic>))
+        .map((item) => AtsLogEntryModel.fromMap(item as Map<String, dynamic>))
         .toList();
   }
 }

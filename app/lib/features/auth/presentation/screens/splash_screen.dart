@@ -47,8 +47,8 @@ class _SplashScreenState extends State<SplashScreen> {
       final targetRoute = _auth!.isAuthenticated
           ? '/home'
           : _auth!.pendingGoogleSignup != null
-              ? '/register/google'
-              : '/login';
+          ? '/register/google'
+          : '/login';
       Navigator.pushReplacementNamed(context, targetRoute);
     });
   }

@@ -10,7 +10,7 @@ const String googleOAuthRedirect = 'co.dreamjob.app://login-callback';
 const String googleOAuthScopes =
     'openid email profile https://www.googleapis.com/auth/gmail.readonly';
 
-abstract class AuthRepository {
+abstract class AuthRemoteDataSource {
   Session? get currentSession;
 
   Stream<AuthState> get authStateChanges;
@@ -77,11 +77,13 @@ abstract class AuthRepository {
   });
 }
 
-class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
+  AuthRemoteDataSourceImpl({SupabaseClient? client})
+    : _providedClient = client;
 
-  final SupabaseClient _client;
+  final SupabaseClient? _providedClient;
+
+  SupabaseClient get _client => _providedClient ?? Supabase.instance.client;
 
   @override
   Session? get currentSession => _client.auth.currentSession;
@@ -179,13 +181,16 @@ class SupabaseAuthRepository implements AuthRepository {
     required String empresaDescripcion,
     required String empresaMonograma,
   }) async {
-    await _client.rpc('registrar_reclutador', params: {
-      'p_nombre': nombre,
-      'p_email': email,
-      'p_empresa_nombre': empresaNombre,
-      'p_empresa_descripcion': empresaDescripcion,
-      'p_empresa_monograma': empresaMonograma,
-    });
+    await _client.rpc(
+      'registrar_reclutador',
+      params: {
+        'p_nombre': nombre,
+        'p_email': email,
+        'p_empresa_nombre': empresaNombre,
+        'p_empresa_descripcion': empresaDescripcion,
+        'p_empresa_monograma': empresaMonograma,
+      },
+    );
   }
 
   @override
@@ -215,16 +220,16 @@ class SupabaseAuthRepository implements AuthRepository {
     required String seniority,
     required List<String> tecnologiaIds,
   }) async {
-    await _client.from('usuarios').update({
-      'modalidad_preferida': modalidadPreferida,
-      'salario_minimo': salarioMinimo,
-      'seniority': seniority,
-    }).eq('id', id);
-
     await _client
-        .from('usuario_tecnologias')
-        .delete()
-        .eq('usuario_id', id);
+        .from('usuarios')
+        .update({
+          'modalidad_preferida': modalidadPreferida,
+          'salario_minimo': salarioMinimo,
+          'seniority': seniority,
+        })
+        .eq('id', id);
+
+    await _client.from('usuario_tecnologias').delete().eq('usuario_id', id);
 
     if (tecnologiaIds.isNotEmpty) {
       final relaciones = tecnologiaIds
@@ -243,14 +248,18 @@ class SupabaseAuthRepository implements AuthRepository {
     required String empresaDescripcion,
     required String empresaMonograma,
   }) async {
-    await _client.from('reclutadores').update({
-      'nombre': nombre,
-    }).eq('id', reclutadorId);
+    await _client
+        .from('reclutadores')
+        .update({'nombre': nombre})
+        .eq('id', reclutadorId);
 
-    await _client.from('empresas').update({
-      'nombre': empresaNombre,
-      'descripcion': empresaDescripcion,
-      'monograma': empresaMonograma,
-    }).eq('id', empresaId);
+    await _client
+        .from('empresas')
+        .update({
+          'nombre': empresaNombre,
+          'descripcion': empresaDescripcion,
+          'monograma': empresaMonograma,
+        })
+        .eq('id', empresaId);
   }
 }

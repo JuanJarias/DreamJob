@@ -194,13 +194,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 20),
                 Center(
                   child: TextButton(
-                    onPressed:
-                        auth.loading
-                            ? null
-                            : () {
-                              auth.clearError();
-                              Navigator.pushNamed(context, '/register');
-                            },
+                    onPressed: auth.loading
+                        ? null
+                        : () {
+                            auth.clearError();
+                            Navigator.pushNamed(context, '/register');
+                          },
                     child: const Text(
                       '¿No tienes cuenta? Crear cuenta',
                       style: TextStyle(

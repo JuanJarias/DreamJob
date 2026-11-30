@@ -1,12 +1,18 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class VacanciesErrorMapper {
-  const VacanciesErrorMapper._();
+/// Turns Supabase and network errors into messages for the end user.
+class SupabaseErrorMapper {
+  const SupabaseErrorMapper._();
 
-  static String map(
-    Object error, {
-    String fallback = 'Ocurrió un error al procesar la vacante, intenta de nuevo',
-  }) {
+  static const String defaultMessage =
+      'Ocurrió un error al procesar la vacante, intenta de nuevo';
+
+  static String map(Object error, {String fallback = defaultMessage}) {
+    return describe(error) ?? fallback;
+  }
+
+  /// Returns null when the error is not one of the known cases.
+  static String? describe(Object error) {
     if (error is PostgrestException) {
       final msg = error.message.toLowerCase();
       if (msg.contains('salario_max') || msg.contains('salario')) {
@@ -55,6 +61,6 @@ class VacanciesErrorMapper {
         str.contains('conexion')) {
       return 'No hay conexión a internet. Revisa tu conexión e intenta de nuevo';
     }
-    return fallback;
+    return null;
   }
 }

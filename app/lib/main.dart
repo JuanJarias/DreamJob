@@ -31,6 +31,7 @@ import 'features/profile/presentation/screens/candidate_preferences_screen.dart'
 import 'features/profile/presentation/screens/edit_profile_screen.dart';
 import 'features/profile/presentation/screens/profile_summary_screen.dart';
 import 'features/swipes/presentation/providers/swipes_provider.dart';
+import 'core/di/injection_container.dart';
 import 'core/presentation/theme.dart';
 import 'features/vacancies/domain/entities/vacancy.dart';
 import 'features/vacancies/presentation/screens/job_detail_screen.dart';
@@ -42,6 +43,7 @@ Future<void> main() async {
     url: const String.fromEnvironment('SUPABASE_URL'),
     publishableKey: const String.fromEnvironment('SUPABASE_ANON_KEY'),
   );
+  initDependencies();
   runApp(const DreamJobApp());
 }
 
@@ -92,21 +94,21 @@ class _DreamJobAppState extends State<DreamJobApp> {
   @override
   void initState() {
     super.initState();
-    _authProvider = widget.authProvider ?? AuthProvider();
-    _vacanciesProvider = widget.vacanciesProvider ?? VacanciesProvider();
-    _swipesProvider = widget.swipesProvider ?? SwipesProvider();
+    _authProvider = widget.authProvider ?? sl<AuthProvider>();
+    _vacanciesProvider = widget.vacanciesProvider ?? sl<VacanciesProvider>();
+    _swipesProvider = widget.swipesProvider ?? sl<SwipesProvider>();
     _applicationsProvider =
-        widget.applicationsProvider ?? ApplicationsProvider();
+        widget.applicationsProvider ?? sl<ApplicationsProvider>();
     _deckFiltersProvider =
-        widget.deckFiltersProvider ?? DeckFiltersProvider();
+        widget.deckFiltersProvider ?? sl<DeckFiltersProvider>();
     _notificationsProvider =
-        widget.notificationsProvider ?? NotificationsProvider();
+        widget.notificationsProvider ?? sl<NotificationsProvider>();
     _verificationCodesProvider =
-        widget.verificationCodesProvider ?? VerificationCodesProvider();
+        widget.verificationCodesProvider ?? sl<VerificationCodesProvider>();
     _documentsAgentProvider =
-        widget.documentsAgentProvider ?? DocumentsAgentProvider();
-    _formAgentProvider = widget.formAgentProvider ?? FormAgentProvider();
-    _interviewsProvider = widget.interviewsProvider ?? InterviewsProvider();
+        widget.documentsAgentProvider ?? sl<DocumentsAgentProvider>();
+    _formAgentProvider = widget.formAgentProvider ?? sl<FormAgentProvider>();
+    _interviewsProvider = widget.interviewsProvider ?? sl<InterviewsProvider>();
   }
 
   @override
@@ -231,9 +233,8 @@ class _DreamJobAppState extends State<DreamJobApp> {
           }
           if (settings.name == '/agent/form') {
             return MaterialPageRoute(
-              builder: (context) => FormAutofillScreen(
-                vacancy: settings.arguments as Vacancy?,
-              ),
+              builder: (context) =>
+                  FormAutofillScreen(vacancy: settings.arguments as Vacancy?),
             );
           }
           if (settings.name == '/vacancies/applicants') {

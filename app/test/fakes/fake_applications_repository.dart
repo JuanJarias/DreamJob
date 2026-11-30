@@ -3,8 +3,8 @@ import 'package:dreamjob/features/applications/domain/entities/application.dart'
 import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
 import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 
-/// Implementación en memoria de [ApplicationsRepository] para pruebas de Sprint 3.
-class FakeApplicationsRepository implements ApplicationsRepository {
+/// Implementación en memoria de [ApplicationsRemoteDataSource] para pruebas de Sprint 3.
+class FakeApplicationsRepository implements ApplicationsRemoteDataSource {
   FakeApplicationsRepository({
     List<CandidateApplicationRecord>? postulacionesIniciales,
     List<VacancyApplicantRecord>? postulantesIniciales,

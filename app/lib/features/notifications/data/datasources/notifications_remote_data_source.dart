@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/entities/app_notification.dart';
+import '../models/app_notification_model.dart';
 
-abstract class NotificationsRepository {
+abstract class NotificationsRemoteDataSource {
   Future<List<AppNotification>> fetchNotifications(String userId);
 
   Future<void> markAsRead(String notificationId);
@@ -15,8 +16,8 @@ abstract class NotificationsRepository {
   Stream<AppNotification> watchIncoming(String userId);
 }
 
-class SupabaseNotificationsRepository implements NotificationsRepository {
-  SupabaseNotificationsRepository({SupabaseClient? client})
+class NotificationsRemoteDataSourceImpl implements NotificationsRemoteDataSource {
+  NotificationsRemoteDataSourceImpl({SupabaseClient? client})
     : _providedClient = client;
 
   final SupabaseClient? _providedClient;
@@ -33,7 +34,7 @@ class SupabaseNotificationsRepository implements NotificationsRepository {
         .limit(50);
 
     return (response as List<dynamic>)
-        .map((item) => AppNotification.fromMap(item as Map<String, dynamic>))
+        .map((item) => AppNotificationModel.fromMap(item as Map<String, dynamic>))
         .toList();
   }
 
@@ -73,7 +74,7 @@ class SupabaseNotificationsRepository implements NotificationsRepository {
                   value: userId,
                 ),
                 callback: (payload) {
-                  controller.add(AppNotification.fromMap(payload.newRecord));
+                  controller.add(AppNotificationModel.fromMap(payload.newRecord));
                 },
               )
               .subscribe();

@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   group('HU-07: CandidatePreferencesScreen Widget Tests', () {
@@ -25,8 +26,8 @@ void main() {
           ciudad: 'Cali',
         );
       final fakeVacRepo = FakeVacanciesRepository();
-      vacanciesProvider = VacanciesProvider(repository: fakeVacRepo);
-      swipesProvider = SwipesProvider(
+      vacanciesProvider = buildVacanciesProvider(repository: fakeVacRepo);
+      swipesProvider = buildSwipesProvider(
         swipesRepository: FakeSwipesRepository(),
         vacanciesRepository: fakeVacRepo,
       );

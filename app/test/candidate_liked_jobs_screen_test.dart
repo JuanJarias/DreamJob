@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const empresaA = CompanyProfile(
@@ -135,7 +136,7 @@ void main() {
           vacante: vacOmitida,
         );
 
-        final provider = SwipesProvider(
+        final provider = buildSwipesProvider(
           swipesRepository: fakeSwipeRepo,
           vacanciesRepository: fakeVacRepo,
         );
@@ -181,7 +182,7 @@ void main() {
           vacante: vacReciente,
         );
 
-        final provider = SwipesProvider(
+        final provider = buildSwipesProvider(
           swipesRepository: fakeSwipeRepo,
           vacanciesRepository: fakeVacRepo,
         );
@@ -205,7 +206,7 @@ void main() {
     testWidgets(
       'Muestra estado vacío en español cuando no hay postulaciones',
       (WidgetTester tester) async {
-        final provider = SwipesProvider(
+        final provider = buildSwipesProvider(
           swipesRepository: fakeSwipeRepo,
           vacanciesRepository: fakeVacRepo,
         );

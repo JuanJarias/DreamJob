@@ -10,6 +10,7 @@ import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../../../core/presentation/theme.dart';
 import '../../../../core/presentation/widgets/common.dart';
 import 'job_detail_screen.dart';
+import '../../../applications/presentation/widgets/application_stage_style.dart';
 
 class CandidateLikedJobsScreen extends StatefulWidget {
   const CandidateLikedJobsScreen({super.key});
@@ -310,7 +311,7 @@ class _CandidateLikedJobsScreenState extends State<CandidateLikedJobsScreen> {
               ),
               const SizedBox(width: 8),
               ...ApplicationStages.all.map((stage) {
-                final meta = ApplicationStages.metaFor(stage);
+                final meta = applicationStageMeta(stage);
                 final count = counts[stage] ?? 0;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),

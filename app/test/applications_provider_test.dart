@@ -4,6 +4,7 @@ import 'package:dreamjob/features/auth/domain/entities/profiles.dart';
 import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'fakes/fake_applications_repository.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const techFlutter =
@@ -42,7 +43,7 @@ void main() {
 
     setUp(() {
       repo = FakeApplicationsRepository();
-      provider = ApplicationsProvider(repository: repo);
+      provider = buildApplicationsProvider(repository: repo);
     });
 
     tearDown(() {

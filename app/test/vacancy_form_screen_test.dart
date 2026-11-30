@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   group('HU-09: VacancyFormScreen Widget Tests', () {
@@ -26,7 +27,7 @@ void main() {
           empresaMonograma: 'TC',
         );
       fakeRepo = FakeVacanciesRepository();
-      vacanciesProvider = VacanciesProvider(repository: fakeRepo);
+      vacanciesProvider = buildVacanciesProvider(repository: fakeRepo);
     });
 
     Widget createScreen({Vacancy? vacancy}) {

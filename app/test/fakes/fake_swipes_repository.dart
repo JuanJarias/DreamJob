@@ -2,7 +2,7 @@ import 'package:dreamjob/features/swipes/domain/entities/swipe.dart';
 import 'package:dreamjob/features/swipes/data/datasources/swipes_remote_data_source.dart';
 import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 
-class FakeSwipesRepository implements SwipesRepository {
+class FakeSwipesRepository implements SwipesRemoteDataSource {
   FakeSwipesRepository({List<SwipeRecord>? swipesIniciales})
       : _swipes = List<SwipeRecord>.from(swipesIniciales ?? const []);
 

@@ -1,17 +1,31 @@
 import 'package:flutter/foundation.dart';
 import '../../../auth/domain/entities/profiles.dart';
-import '../../../../core/error/supabase_error_mapper.dart';
-import '../../data/datasources/interviews_remote_data_source.dart';
 import '../../domain/entities/interview.dart';
+import '../../../../core/error/failure.dart';
+import '../../domain/usecases/get_user_interviews_usecase.dart';
+import '../../domain/usecases/schedule_interview_usecase.dart';
+import '../../domain/usecases/reschedule_interview_usecase.dart';
+import '../../domain/usecases/cancel_interview_usecase.dart';
+import '../../domain/usecases/mark_interview_completed_usecase.dart';
+import '../../domain/usecases/save_candidate_interview_note_usecase.dart';
 
 class InterviewsProvider extends ChangeNotifier {
   InterviewsProvider({
-    InterviewsRepository? repository,
+    required this._getUserInterviews,
+    required this._scheduleInterview,
+    required this._rescheduleInterview,
+    required this._cancelInterview,
+    required this._markInterviewCompleted,
+    required this._saveCandidateInterviewNote,
     DateTime Function()? nowProvider,
-  })  : _repository = repository ?? SupabaseInterviewsRepository(),
-        _nowProvider = nowProvider ?? DateTime.now;
+  }) : _nowProvider = nowProvider ?? DateTime.now;
 
-  final InterviewsRepository _repository;
+  final GetUserInterviewsUseCase _getUserInterviews;
+  final ScheduleInterviewUseCase _scheduleInterview;
+  final RescheduleInterviewUseCase _rescheduleInterview;
+  final CancelInterviewUseCase _cancelInterview;
+  final MarkInterviewCompletedUseCase _markInterviewCompleted;
+  final SaveCandidateInterviewNoteUseCase _saveCandidateInterviewNote;
   final DateTime Function() _nowProvider;
 
   bool _loading = false;
@@ -62,18 +76,19 @@ class InterviewsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _entrevistas = await _repository.obtenerEntrevistasUsuario(
+      _entrevistas = await _getUserInterviews(
         userId: userId,
         role: role,
-        empresaId: empresaId,
+        companyId: empresaId,
       );
       _loading = false;
       _error = null;
     } catch (e) {
       _loading = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
-        fallback: 'No pudimos cargar tu agenda de entrevistas, intenta de nuevo',
+        fallback:
+            'No pudimos cargar tu agenda de entrevistas, intenta de nuevo',
       );
     }
     notifyListeners();
@@ -137,14 +152,14 @@ class InterviewsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final created = await _repository.programarEntrevista(
+      final created = await _scheduleInterview(
         matchId: matchId,
-        postulacionId: postulacionId,
-        etapa: etapa,
-        fechaHora: fechaHora!,
-        modalidad: modalidad,
-        detalleAcceso: detalleAcceso.trim(),
-        notasPreparacion: _normalize(notasPreparacion),
+        applicationId: postulacionId,
+        stage: etapa,
+        dateTime: fechaHora!,
+        modality: modalidad,
+        accessDetail: detalleAcceso.trim(),
+        preparationNotes: _normalize(notasPreparacion),
       );
       _upsertInMemory(created);
       _submitting = false;
@@ -153,7 +168,7 @@ class InterviewsProvider extends ChangeNotifier {
       return created;
     } catch (e) {
       _submitting = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos programar la entrevista, intenta de nuevo',
       );
@@ -188,13 +203,13 @@ class InterviewsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final updated = await _repository.reprogramarEntrevista(
-        entrevistaId: entrevistaId,
-        etapa: etapa,
-        fechaHora: fechaHora!,
-        modalidad: modalidad,
-        detalleAcceso: detalleAcceso.trim(),
-        notasPreparacion: _normalize(notasPreparacion),
+      final updated = await _rescheduleInterview(
+        interviewId: entrevistaId,
+        stage: etapa,
+        dateTime: fechaHora!,
+        modality: modalidad,
+        accessDetail: detalleAcceso.trim(),
+        preparationNotes: _normalize(notasPreparacion),
       );
       _upsertInMemory(updated);
       _submitting = false;
@@ -203,7 +218,7 @@ class InterviewsProvider extends ChangeNotifier {
       return updated;
     } catch (e) {
       _submitting = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos reprogramar la entrevista, intenta de nuevo',
       );
@@ -233,9 +248,9 @@ class InterviewsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final updated = await _repository.cancelarEntrevista(
-        entrevistaId: entrevistaId,
-        motivo: cleanReason,
+      final updated = await _cancelInterview(
+        interviewId: entrevistaId,
+        reason: cleanReason,
       );
       _upsertInMemory(updated);
       _submitting = false;
@@ -244,7 +259,7 @@ class InterviewsProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _submitting = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos cancelar la entrevista, intenta de nuevo',
       );
@@ -259,9 +274,7 @@ class InterviewsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final updated = await _repository.marcarEntrevistaRealizada(
-        entrevistaId: entrevistaId,
-      );
+      final updated = await _markInterviewCompleted(interviewId: entrevistaId);
       _upsertInMemory(updated);
       _submitting = false;
       _error = null;
@@ -269,7 +282,7 @@ class InterviewsProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _submitting = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos marcar la entrevista como realizada',
       );
@@ -299,9 +312,9 @@ class InterviewsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final updated = await _repository.guardarNotaCandidato(
-        entrevistaId: entrevistaId,
-        nota: cleanNote,
+      final updated = await _saveCandidateInterviewNote(
+        interviewId: entrevistaId,
+        note: cleanNote,
       );
       _upsertInMemory(updated);
       _submitting = false;
@@ -310,7 +323,7 @@ class InterviewsProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _submitting = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos guardar tu balance personal, intenta de nuevo',
       );

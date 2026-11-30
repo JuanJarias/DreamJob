@@ -1,7 +1,7 @@
 import 'package:dreamjob/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class FakeAuthRepository implements AuthRepository {
+class FakeAuthRepository implements AuthRemoteDataSource {
   final Map<String, _FakeAccount> _accounts = {};
   final Map<String, Map<String, dynamic>> _usuarios = {};
   final Map<String, List<String>> _usuarioTecnologias = {};

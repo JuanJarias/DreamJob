@@ -1,7 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/entities/swipe.dart';
+import '../models/swipe_model.dart';
 
-abstract class SwipesRepository {
+abstract class SwipesRemoteDataSource {
   Future<List<SwipeRecord>> obtenerSwipesCandidato(String usuarioId);
 
   Future<SwipeRecord> registrarSwipe({
@@ -13,8 +14,8 @@ abstract class SwipesRepository {
   Future<void> eliminarSwipe(String swipeId);
 }
 
-class SupabaseSwipesRepository implements SwipesRepository {
-  SupabaseSwipesRepository({SupabaseClient? client}) : _providedClient = client;
+class SwipesRemoteDataSourceImpl implements SwipesRemoteDataSource {
+  SwipesRemoteDataSourceImpl({SupabaseClient? client}) : _providedClient = client;
 
   final SupabaseClient? _providedClient;
 
@@ -32,7 +33,7 @@ class SupabaseSwipesRepository implements SwipesRepository {
 
     final list = response as List<dynamic>;
     return list
-        .map((item) => SwipeRecord.fromMap(item as Map<String, dynamic>))
+        .map((item) => SwipeRecordModel.fromMap(item as Map<String, dynamic>))
         .toList();
   }
 
@@ -52,7 +53,7 @@ class SupabaseSwipesRepository implements SwipesRepository {
         .select()
         .single();
 
-    return SwipeRecord.fromMap(response);
+    return SwipeRecordModel.fromMap(response);
   }
 
   @override

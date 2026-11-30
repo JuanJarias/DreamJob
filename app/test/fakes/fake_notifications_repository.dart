@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:dreamjob/features/notifications/domain/entities/app_notification.dart';
 import 'package:dreamjob/features/notifications/data/datasources/notifications_remote_data_source.dart';
 
-class FakeNotificationsRepository implements NotificationsRepository {
+class FakeNotificationsRepository implements NotificationsRemoteDataSource {
   FakeNotificationsRepository({List<AppNotification>? initial})
     : _items = List<AppNotification>.from(initial ?? const []);
 

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'fakes/fake_applications_repository.dart';
 import 'fakes/fake_interviews_repository.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const vacante = Vacancy(
@@ -42,8 +43,8 @@ void main() {
       fakeInterviewsRepo = FakeInterviewsRepository(
         applicationsRepository: fakeAppsRepo,
       );
-      appsProvider = ApplicationsProvider(repository: fakeAppsRepo);
-      interviewsProvider = InterviewsProvider(
+      appsProvider = buildApplicationsProvider(repository: fakeAppsRepo);
+      interviewsProvider = buildInterviewsProvider(
         repository: fakeInterviewsRepo,
         nowProvider: () => fixedNow,
       );

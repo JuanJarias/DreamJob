@@ -1,15 +1,25 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import '../../../../core/error/supabase_error_mapper.dart';
 import '../../domain/entities/app_notification.dart';
-import '../../data/datasources/notifications_remote_data_source.dart';
+import '../../../../core/error/failure.dart';
+import '../../domain/usecases/watch_incoming_notifications_usecase.dart';
+import '../../domain/usecases/get_notifications_usecase.dart';
+import '../../domain/usecases/mark_notification_as_read_usecase.dart';
+import '../../domain/usecases/mark_all_notifications_as_read_usecase.dart';
 
 class NotificationsProvider extends ChangeNotifier {
-  NotificationsProvider({NotificationsRepository? repository})
-    : _repository = repository ?? SupabaseNotificationsRepository();
+  NotificationsProvider({
+    required this._watchIncomingNotifications,
+    required this._getNotifications,
+    required this._markNotificationAsRead,
+    required this._markAllNotificationsAsRead,
+  });
 
-  final NotificationsRepository _repository;
+  final WatchIncomingNotificationsUseCase _watchIncomingNotifications;
+  final GetNotificationsUseCase _getNotifications;
+  final MarkNotificationAsReadUseCase _markNotificationAsRead;
+  final MarkAllNotificationsAsReadUseCase _markAllNotificationsAsRead;
   final StreamController<AppNotification> _incoming =
       StreamController<AppNotification>.broadcast();
 
@@ -34,9 +44,9 @@ class NotificationsProvider extends ChangeNotifier {
     _userId = userId;
     // Without real time the list still works through refresh, so a broken
     // channel must not take the screen down.
-    _subscription = _repository
-        .watchIncoming(userId)
-        .listen(_onIncoming, onError: (Object _) {});
+    _subscription = _watchIncomingNotifications(
+      userId,
+    ).listen(_onIncoming, onError: (Object _) {});
     await refresh();
   }
 
@@ -56,11 +66,11 @@ class NotificationsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final fetched = await _repository.fetchNotifications(userId);
+      final fetched = await _getNotifications(userId);
       if (_userId != userId) return;
       _items = fetched;
     } catch (e) {
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos cargar tus notificaciones, intenta de nuevo',
       );
@@ -84,10 +94,10 @@ class NotificationsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.markAsRead(notificationId);
+      await _markNotificationAsRead(notificationId);
     } catch (e) {
       _items = previous;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos actualizar la notificación',
       );
@@ -103,10 +113,10 @@ class NotificationsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.markAllAsRead(userId);
+      await _markAllNotificationsAsRead(userId);
     } catch (e) {
       _items = previous;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos actualizar tus notificaciones',
       );

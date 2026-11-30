@@ -9,6 +9,7 @@ import '../../../../core/presentation/widgets/common.dart';
 import '../../domain/entities/interview.dart';
 import '../providers/interviews_provider.dart';
 import 'schedule_interview_screen.dart';
+import '../widgets/interview_status_style.dart';
 
 class InterviewsScreen extends StatefulWidget {
   const InterviewsScreen({super.key});
@@ -565,7 +566,7 @@ class _InterviewCard extends StatelessWidget {
     final empresaMono = vacante?.empresa?.monograma ??
         (empresaNombre.isNotEmpty ? empresaNombre[0].toUpperCase() : 'E');
     final cargo = vacante?.titulo ?? 'Vacante';
-    final statusMeta = InterviewStatuses.metaFor(interview.estado);
+    final statusMeta = interviewStatusMeta(interview.estado);
     final isVirtual = interview.modalidad == InterviewModalities.virtual;
 
     final primaryTitle =

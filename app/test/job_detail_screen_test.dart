@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const techFlutter =
@@ -49,7 +50,7 @@ void main() {
           tecnologias: const [techFlutter],
         );
       fakeSwipeRepo = FakeSwipesRepository();
-      swipesProvider = SwipesProvider(
+      swipesProvider = buildSwipesProvider(
         swipesRepository: fakeSwipeRepo,
         vacanciesRepository: FakeVacanciesRepository(
           vacantesIniciales: [vacante],

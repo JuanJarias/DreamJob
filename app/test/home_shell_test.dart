@@ -1,11 +1,7 @@
-import 'package:dreamjob/features/applications/presentation/providers/applications_provider.dart';
 import 'package:dreamjob/features/auth/presentation/providers/auth_provider.dart';
 import 'package:dreamjob/features/home/presentation/screens/home_shell.dart';
-import 'package:dreamjob/features/interviews/presentation/providers/interviews_provider.dart';
 import 'package:dreamjob/main.dart';
-import 'package:dreamjob/features/swipes/presentation/providers/swipes_provider.dart';
 import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
-import 'package:dreamjob/features/vacancies/presentation/providers/vacancies_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -14,6 +10,7 @@ import 'fakes/fake_interviews_repository.dart';
 import 'fakes/fake_swipes_repository.dart';
 import 'fakes/fake_vacancies_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   group('HomeShell & Rutas Nombradas', () {
@@ -27,14 +24,14 @@ void main() {
             ciudad: 'Cali',
           );
 
-        final fakeSwipes = SwipesProvider(
+        final fakeSwipes = buildSwipesProvider(
           swipesRepository: FakeSwipesRepository(),
           vacanciesRepository: FakeVacanciesRepository(),
         );
-        final fakeApps = ApplicationsProvider(
+        final fakeApps = buildApplicationsProvider(
           repository: FakeApplicationsRepository(),
         );
-        final fakeInterviews = InterviewsProvider(
+        final fakeInterviews = buildInterviewsProvider(
           repository: FakeInterviewsRepository(),
         );
 
@@ -82,10 +79,10 @@ void main() {
             empresaMonograma: 'TS',
           );
 
-        final fakeVacancies = VacanciesProvider(
+        final fakeVacancies = buildVacanciesProvider(
           repository: FakeVacanciesRepository(),
         );
-        final fakeInterviews = InterviewsProvider(
+        final fakeInterviews = buildInterviewsProvider(
           repository: FakeInterviewsRepository(),
         );
 
@@ -189,7 +186,7 @@ void main() {
             empresaDescripcion: 'Tech',
             empresaMonograma: 'INN',
           );
-        final fakeVacancies = VacanciesProvider(
+        final fakeVacancies = buildVacanciesProvider(
           repository: FakeVacanciesRepository(),
         );
 
@@ -197,7 +194,7 @@ void main() {
           DreamJobApp(
             authProvider: fakeAuth,
             vacanciesProvider: fakeVacancies,
-            interviewsProvider: InterviewsProvider(
+            interviewsProvider: buildInterviewsProvider(
               repository: FakeInterviewsRepository(),
             ),
             initialRoute: '/home',
@@ -248,8 +245,8 @@ void main() {
         await tester.pumpWidget(
           DreamJobApp(
             authProvider: fakeAuth,
-            vacanciesProvider: VacanciesProvider(repository: repo),
-            interviewsProvider: InterviewsProvider(
+            vacanciesProvider: buildVacanciesProvider(repository: repo),
+            interviewsProvider: buildInterviewsProvider(
               repository: FakeInterviewsRepository(),
             ),
             initialRoute: '/home',

@@ -3,7 +3,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class AuthErrorMapper {
   const AuthErrorMapper._();
 
-  static String map(Object error) {
+  static const String defaultMessage =
+      'Ocurrió un error inesperado, intenta de nuevo';
+
+  static String map(Object error) => describe(error) ?? defaultMessage;
+
+  /// Returns null when the error is not one of the known cases.
+  static String? describe(Object error) {
     if (error is AuthException) {
       return _mapCodigoOMensaje(error.code, error.message);
     }
@@ -13,10 +19,10 @@ class AuthErrorMapper {
     if (_pareceErrorDeRed(error.toString())) {
       return 'No hay conexión a internet. Revisa tu conexión e intenta de nuevo';
     }
-    return 'Ocurrió un error inesperado, intenta de nuevo';
+    return null;
   }
 
-  static String _mapCodigoOMensaje(String? codigo, String mensaje) {
+  static String? _mapCodigoOMensaje(String? codigo, String mensaje) {
     switch (codigo) {
       case 'user_already_exists':
       case 'email_exists':
@@ -29,7 +35,7 @@ class AuthErrorMapper {
     if (_pareceErrorDeRed(mensaje)) {
       return 'No hay conexión a internet. Revisa tu conexión e intenta de nuevo';
     }
-    return 'Ocurrió un error inesperado, intenta de nuevo';
+    return null;
   }
 
   static bool _pareceErrorDeRed(String texto) {

@@ -1,13 +1,26 @@
 import 'package:flutter/foundation.dart';
 import '../../domain/entities/vacancy.dart';
-import '../../../../core/error/supabase_error_mapper.dart';
-import '../../data/datasources/vacancies_remote_data_source.dart';
+import '../../../../core/error/failure.dart';
+import '../../domain/usecases/get_technology_catalog_usecase.dart';
+import '../../domain/usecases/get_company_vacancies_usecase.dart';
+import '../../domain/usecases/create_vacancy_usecase.dart';
+import '../../domain/usecases/update_vacancy_usecase.dart';
+import '../../domain/usecases/change_vacancy_status_usecase.dart';
 
 class VacanciesProvider extends ChangeNotifier {
-  VacanciesProvider({VacanciesRepository? repository})
-      : _repository = repository ?? SupabaseVacanciesRepository();
+  VacanciesProvider({
+    required this._getTechnologyCatalog,
+    required this._getCompanyVacancies,
+    required this._createVacancy,
+    required this._updateVacancy,
+    required this._changeVacancyStatus,
+  });
 
-  final VacanciesRepository _repository;
+  final GetTechnologyCatalogUseCase _getTechnologyCatalog;
+  final GetCompanyVacanciesUseCase _getCompanyVacancies;
+  final CreateVacancyUseCase _createVacancy;
+  final UpdateVacancyUseCase _updateVacancy;
+  final ChangeVacancyStatusUseCase _changeVacancyStatus;
 
   bool _loading = false;
   String? _error;
@@ -33,12 +46,15 @@ class VacanciesProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _catalogoTecnologias = await _repository.obtenerCatalogoTecnologias();
+      _catalogoTecnologias = await _getTechnologyCatalog();
       _loading = false;
       _error = null;
     } catch (e) {
       _loading = false;
-      _error = VacanciesErrorMapper.map(e);
+      _error = failureMessage(
+        e,
+        fallback: 'Ocurrió un error al procesar la vacante, intenta de nuevo',
+      );
     }
     notifyListeners();
   }
@@ -49,12 +65,15 @@ class VacanciesProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _vacantesEmpresa = await _repository.obtenerVacantesEmpresa(empresaId);
+      _vacantesEmpresa = await _getCompanyVacancies(empresaId);
       _loading = false;
       _error = null;
     } catch (e) {
       _loading = false;
-      _error = VacanciesErrorMapper.map(e);
+      _error = failureMessage(
+        e,
+        fallback: 'Ocurrió un error al procesar la vacante, intenta de nuevo',
+      );
     }
     notifyListeners();
   }
@@ -102,15 +121,15 @@ class VacanciesProvider extends ChangeNotifier {
     try {
       final Vacancy resultado;
       if (vacante.id == null || vacante.id!.isEmpty) {
-        resultado = await _repository.crearVacante(
-          vacante: vacanteSanitizada,
-          tecnologiaIds: tecnologiaIds,
+        resultado = await _createVacancy(
+          vacancy: vacanteSanitizada,
+          technologyIds: tecnologiaIds,
         );
         _vacantesEmpresa = [resultado, ..._vacantesEmpresa];
       } else {
-        resultado = await _repository.actualizarVacante(
-          vacante: vacanteSanitizada,
-          tecnologiaIds: tecnologiaIds,
+        resultado = await _updateVacancy(
+          vacancy: vacanteSanitizada,
+          technologyIds: tecnologiaIds,
         );
         _vacantesEmpresa = _vacantesEmpresa
             .map((v) => v.id == resultado.id ? resultado : v)
@@ -123,7 +142,10 @@ class VacanciesProvider extends ChangeNotifier {
       return resultado;
     } catch (e) {
       _loading = false;
-      _error = VacanciesErrorMapper.map(e);
+      _error = failureMessage(
+        e,
+        fallback: 'Ocurrió un error al procesar la vacante, intenta de nuevo',
+      );
       notifyListeners();
       return null;
     }
@@ -138,9 +160,9 @@ class VacanciesProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final updated = await _repository.cambiarEstadoVacante(
-        vacanteId: vacanteId,
-        nuevoEstado: nuevoEstado,
+      final updated = await _changeVacancyStatus(
+        vacancyId: vacanteId,
+        newStatus: nuevoEstado,
       );
       _vacantesEmpresa = _vacantesEmpresa
           .map((v) => v.id == vacanteId ? updated : v)
@@ -151,7 +173,10 @@ class VacanciesProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _loading = false;
-      _error = VacanciesErrorMapper.map(e);
+      _error = failureMessage(
+        e,
+        fallback: 'Ocurrió un error al procesar la vacante, intenta de nuevo',
+      );
       notifyListeners();
       return false;
     }

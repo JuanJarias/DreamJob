@@ -1,8 +1,13 @@
 import 'package:flutter/foundation.dart';
-import '../../data/datasources/career_agent_remote_data_source.dart';
 import '../../domain/services/faq_matcher.dart';
 import '../../domain/entities/career_agent.dart';
-import '../../data/agent_error_mapper.dart';
+import '../../../../core/error/failure.dart';
+import '../../domain/usecases/get_frequent_answers_usecase.dart';
+import '../../domain/usecases/save_frequent_answer_usecase.dart';
+import '../../domain/usecases/delete_frequent_answer_usecase.dart';
+import '../../domain/usecases/draft_form_answers_usecase.dart';
+import '../../domain/usecases/log_ats_action_usecase.dart';
+import '../../domain/usecases/get_ats_log_usecase.dart';
 
 const int maxFormQuestions = 15;
 const int maxQuestionLength = 300;
@@ -11,10 +16,21 @@ const String _pendingAnswer = '[Completar: respuesta]';
 /// Prepares answers for external application forms and keeps the auditable
 /// ATS log of what the candidate sent (#53).
 class FormAgentProvider extends ChangeNotifier {
-  FormAgentProvider({CareerAgentRepository? repository})
-    : _repository = repository ?? SupabaseCareerAgentRepository();
+  FormAgentProvider({
+    required this._getFrequentAnswers,
+    required this._saveFrequentAnswer,
+    required this._deleteFrequentAnswer,
+    required this._draftFormAnswers,
+    required this._logAtsAction,
+    required this._getAtsLog,
+  });
 
-  final CareerAgentRepository _repository;
+  final GetFrequentAnswersUseCase _getFrequentAnswers;
+  final SaveFrequentAnswerUseCase _saveFrequentAnswer;
+  final DeleteFrequentAnswerUseCase _deleteFrequentAnswer;
+  final DraftFormAnswersUseCase _draftFormAnswers;
+  final LogAtsActionUseCase _logAtsAction;
+  final GetAtsLogUseCase _getAtsLog;
 
   String? _faqUserId;
   List<FrequentAnswer> _faq = [];
@@ -83,10 +99,10 @@ class FormAgentProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      _faq = await _repository.fetchFrequentAnswers(userId);
+      _faq = await _getFrequentAnswers(userId);
       _faqUserId = userId;
     } catch (e) {
-      _error = mapAgentError(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos cargar tus respuestas frecuentes',
       );
@@ -118,7 +134,7 @@ class FormAgentProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      final saved = await _repository.saveFrequentAnswer(
+      final saved = await _saveFrequentAnswer(
         userId: userId,
         id: id,
         question: q,
@@ -130,7 +146,7 @@ class FormAgentProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _savingFaq = false;
-      _error = mapAgentError(e, fallback: 'No pudimos guardar la respuesta');
+      _error = failureMessage(e, fallback: 'No pudimos guardar la respuesta');
       notifyListeners();
       return false;
     }
@@ -141,11 +157,11 @@ class FormAgentProvider extends ChangeNotifier {
     _faq = _faq.where((f) => f.id != id).toList();
     notifyListeners();
     try {
-      await _repository.deleteFrequentAnswer(id);
+      await _deleteFrequentAnswer(id);
       return true;
     } catch (e) {
       _faq = previous;
-      _error = mapAgentError(e, fallback: 'No pudimos eliminar la respuesta');
+      _error = failureMessage(e, fallback: 'No pudimos eliminar la respuesta');
       notifyListeners();
       return false;
     }
@@ -193,7 +209,7 @@ class FormAgentProvider extends ChangeNotifier {
     var ok = true;
     if (pendingIndexes.isNotEmpty) {
       try {
-        final answers = await _repository.draftFormAnswers(
+        final answers = await _draftFormAnswers(
           vacancyId: vacancyId,
           questions: [for (final i in pendingIndexes) questions[i]],
         );
@@ -207,7 +223,7 @@ class FormAgentProvider extends ChangeNotifier {
         }
       } catch (e) {
         ok = false;
-        _error = mapAgentError(
+        _error = failureMessage(
           e,
           fallback:
               'El agente no pudo redactar algunas respuestas, complétalas manualmente',
@@ -272,7 +288,7 @@ class FormAgentProvider extends ChangeNotifier {
       return false;
     }
     try {
-      await _repository.logAction(
+      await _logAtsAction(
         userId: userId,
         vacancyId: _draftVacancyId,
         action: AtsLogActions.formSubmitted,
@@ -286,7 +302,7 @@ class FormAgentProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = mapAgentError(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos registrar el envío en tu bitácora',
       );
@@ -300,9 +316,9 @@ class FormAgentProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      _log = await _repository.fetchAtsLog(userId);
+      _log = await _getAtsLog(userId);
     } catch (e) {
-      _error = mapAgentError(e, fallback: 'No pudimos cargar tu bitácora');
+      _error = failureMessage(e, fallback: 'No pudimos cargar tu bitácora');
     }
     _loadingLog = false;
     notifyListeners();
@@ -314,7 +330,7 @@ class FormAgentProvider extends ChangeNotifier {
     Map<String, dynamic> detail = const {},
   }) async {
     try {
-      await _repository.logAction(
+      await _logAtsAction(
         userId: userId,
         vacancyId: _draftVacancyId,
         action: action,

@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import 'fakes/fake_applications_repository.dart';
 import 'fakes/fake_interviews_repository.dart';
 import 'helpers/fake_auth_provider.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const vacA = Vacancy(
@@ -59,8 +60,8 @@ void main() {
       fakeInterviewsRepo = FakeInterviewsRepository(
         applicationsRepository: fakeRepo,
       );
-      appsProvider = ApplicationsProvider(repository: fakeRepo);
-      interviewsProvider = InterviewsProvider(
+      appsProvider = buildApplicationsProvider(repository: fakeRepo);
+      interviewsProvider = buildInterviewsProvider(
         repository: fakeInterviewsRepo,
         nowProvider: () => DateTime(2026, 11, 15, 12, 0),
       );

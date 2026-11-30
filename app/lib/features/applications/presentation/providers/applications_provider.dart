@@ -1,15 +1,28 @@
 import 'package:flutter/foundation.dart';
 import '../../../auth/domain/entities/profiles.dart';
 import '../../../vacancies/domain/entities/vacancy.dart';
-import '../../../../core/error/supabase_error_mapper.dart';
-import '../../data/datasources/applications_remote_data_source.dart';
 import '../../domain/entities/application.dart';
+import '../../../../core/error/failure.dart';
+import '../../domain/usecases/get_candidate_applications_usecase.dart';
+import '../../domain/usecases/get_user_matches_usecase.dart';
+import '../../domain/usecases/get_vacancy_applicants_usecase.dart';
+import '../../domain/usecases/evaluate_applicant_usecase.dart';
+import '../../domain/usecases/update_application_status_usecase.dart';
 
 class ApplicationsProvider extends ChangeNotifier {
-  ApplicationsProvider({ApplicationsRepository? repository})
-      : _repository = repository ?? SupabaseApplicationsRepository();
+  ApplicationsProvider({
+    required this._getCandidateApplications,
+    required this._getUserMatches,
+    required this._getVacancyApplicants,
+    required this._evaluateApplicant,
+    required this._updateApplicationStatus,
+  });
 
-  final ApplicationsRepository _repository;
+  final GetCandidateApplicationsUseCase _getCandidateApplications;
+  final GetUserMatchesUseCase _getUserMatches;
+  final GetVacancyApplicantsUseCase _getVacancyApplicants;
+  final EvaluateApplicantUseCase _evaluateApplicant;
+  final UpdateApplicationStatusUseCase _updateApplicationStatus;
 
   bool _loading = false;
   bool _submitting = false;
@@ -60,11 +73,8 @@ class ApplicationsProvider extends ChangeNotifier {
 
     try {
       final results = await Future.wait([
-        _repository.obtenerPostulacionesCandidato(usuarioId),
-        _repository.obtenerMatchesUsuario(
-          userId: usuarioId,
-          role: UserRole.candidato,
-        ),
+        _getCandidateApplications(usuarioId),
+        _getUserMatches(userId: usuarioId, role: UserRole.candidato),
       ]);
       _postulacionesCandidato = results[0] as List<CandidateApplicationRecord>;
       _matchesActivos = results[1] as List<MatchRecord>;
@@ -72,7 +82,7 @@ class ApplicationsProvider extends ChangeNotifier {
       _error = null;
     } catch (e) {
       _loading = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos cargar tus postulaciones, intenta de nuevo',
       );
@@ -90,16 +100,16 @@ class ApplicationsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _matchesActivos = await _repository.obtenerMatchesUsuario(
+      _matchesActivos = await _getUserMatches(
         userId: userId,
         role: role,
-        empresaId: empresaId,
+        companyId: empresaId,
       );
       _loading = false;
       _error = null;
     } catch (e) {
       _loading = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos cargar tus matches, intenta de nuevo',
       );
@@ -116,16 +126,13 @@ class ApplicationsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final list = await _repository.obtenerPostulantesVacante(
-        vacanteId,
-        vacante: vacante,
-      );
+      final list = await _getVacancyApplicants(vacanteId, vacancy: vacante);
       _postulantesPorVacante[vacanteId] = list;
       _loading = false;
       _error = null;
     } catch (e) {
       _loading = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos cargar los postulantes, intenta de nuevo',
       );
@@ -159,11 +166,11 @@ class ApplicationsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await _repository.evaluarPostulante(
-        vacanteId: vacanteId,
-        usuarioId: applicant.candidate.id,
-        aprobado: aprobado,
-        nota: cleanNote,
+      final result = await _evaluateApplicant(
+        vacancyId: vacanteId,
+        userId: applicant.candidate.id,
+        approved: aprobado,
+        note: cleanNote,
       );
 
       final now = DateTime.now();
@@ -216,7 +223,7 @@ class ApplicationsProvider extends ChangeNotifier {
       return result;
     } catch (e) {
       _submitting = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos registrar la evaluación del postulante',
       );
@@ -243,10 +250,10 @@ class ApplicationsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.actualizarEstadoPostulacion(
-        postulacionId: postulacionId,
-        estado: estado,
-        nota: cleanNote,
+      await _updateApplicationStatus(
+        applicationId: postulacionId,
+        status: estado,
+        note: cleanNote,
       );
 
       _syncStageInMemory(
@@ -263,7 +270,7 @@ class ApplicationsProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _submitting = false;
-      _error = VacanciesErrorMapper.map(
+      _error = failureMessage(
         e,
         fallback: 'No pudimos actualizar la etapa de la postulación',
       );
@@ -316,8 +323,8 @@ class ApplicationsProvider extends ChangeNotifier {
       return false;
     }
 
-    final keysToUpdate = (vacanteId != null &&
-            _postulantesPorVacante.containsKey(vacanteId))
+    final keysToUpdate =
+        (vacanteId != null && _postulantesPorVacante.containsKey(vacanteId))
         ? <String>[vacanteId]
         : _postulantesPorVacante.keys.toList();
 

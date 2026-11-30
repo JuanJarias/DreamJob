@@ -239,7 +239,10 @@ class WashField extends StatelessWidget {
         prefixIcon: prefix == null ? null : Icon(prefix, color: DjColors.muted),
         filled: true,
         fillColor: DjColors.wash,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 18,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(28),
           borderSide: BorderSide.none,

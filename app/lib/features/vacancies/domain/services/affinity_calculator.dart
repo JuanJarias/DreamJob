@@ -19,23 +19,22 @@ VacancyAffinity calculateVacancyAffinity({
   CandidateProfile? candidate,
 }) {
   if (candidate == null) {
-    return const VacancyAffinity(
-      score: 0,
-      matchingTechIds: {},
-      razones: [],
-    );
+    return const VacancyAffinity(score: 0, matchingTechIds: {}, razones: []);
   }
 
   final candidateTechIds = candidate.tecnologias.map((t) => t.id).toSet();
-  final candidateTechNames =
-      candidate.tecnologias.map((t) => t.nombre.toLowerCase()).toSet();
+  final candidateTechNames = candidate.tecnologias
+      .map((t) => t.nombre.toLowerCase())
+      .toSet();
 
   final matchingIds = <String>{};
   final matchingNames = <String>[];
 
   for (final tech in vacante.tecnologias) {
     final matchesById = candidateTechIds.contains(tech.id);
-    final matchesByName = candidateTechNames.contains(tech.nombre.toLowerCase());
+    final matchesByName = candidateTechNames.contains(
+      tech.nombre.toLowerCase(),
+    );
     if (matchesById || matchesByName) {
       matchingIds.add(tech.id);
       matchingNames.add(tech.nombre);

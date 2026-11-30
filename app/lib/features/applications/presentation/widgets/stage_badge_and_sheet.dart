@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/di/injection_container.dart';
 import '../../../auth/domain/entities/profiles.dart';
 import '../../../interviews/presentation/screens/schedule_interview_screen.dart';
 import '../../../interviews/presentation/providers/interviews_provider.dart';
@@ -8,6 +9,7 @@ import '../../../vacancies/domain/entities/vacancy.dart';
 import '../../../../core/presentation/widgets/common.dart';
 import '../../domain/entities/application.dart';
 import '../providers/applications_provider.dart';
+import 'application_stage_style.dart';
 
 /// Píldora visual estandarizada para la etapa de una postulación.
 class ApplicationStagePill extends StatelessWidget {
@@ -17,7 +19,7 @@ class ApplicationStagePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final meta = ApplicationStages.metaFor(estado);
+    final meta = applicationStageMeta(estado);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -193,7 +195,7 @@ class _StageEditorSheetContentState extends State<_StageEditorSheetContent> {
                 spacing: 8,
                 runSpacing: 8,
                 children: ApplicationStages.recruiterEditable.map((stage) {
-                  final meta = ApplicationStages.metaFor(stage);
+                  final meta = applicationStageMeta(stage);
                   final selected = _selectedStage == stage;
                   return ChoiceChip(
                     key: Key('stage_choice_$stage'),
@@ -521,7 +523,7 @@ Future<bool> handleScheduleInterviewHook(
         builder: (_) => existingProvider != null
             ? ScheduleInterviewScreen(args: args)
             : ChangeNotifierProvider<InterviewsProvider>(
-                create: (_) => InterviewsProvider(),
+                create: (_) => sl<InterviewsProvider>(),
                 child: ScheduleInterviewScreen(args: args),
               ),
       ),

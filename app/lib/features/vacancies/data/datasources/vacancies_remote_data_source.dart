@@ -1,7 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/entities/vacancy.dart';
+import '../models/vacancy_model.dart';
+import '../models/technology_model.dart';
 
-abstract class VacanciesRepository {
+abstract class VacanciesRemoteDataSource {
   Future<List<Technology>> obtenerCatalogoTecnologias();
 
   Future<Vacancy> crearVacante({
@@ -26,8 +28,8 @@ abstract class VacanciesRepository {
   });
 }
 
-class SupabaseVacanciesRepository implements VacanciesRepository {
-  SupabaseVacanciesRepository({SupabaseClient? client})
+class VacanciesRemoteDataSourceImpl implements VacanciesRemoteDataSource {
+  VacanciesRemoteDataSourceImpl({SupabaseClient? client})
       : _providedClient = client;
 
   final SupabaseClient? _providedClient;
@@ -43,7 +45,7 @@ class SupabaseVacanciesRepository implements VacanciesRepository {
 
     final list = response as List<dynamic>;
     return list
-        .map((item) => Technology.fromMap(item as Map<String, dynamic>))
+        .map((item) => TechnologyModel.fromMap(item as Map<String, dynamic>))
         .toList();
   }
 
@@ -69,7 +71,7 @@ class SupabaseVacanciesRepository implements VacanciesRepository {
     }
 
     final full = await obtenerVacantePorId(createdId);
-    return full ?? Vacancy.fromMap(response);
+    return full ?? VacancyModel.fromMap(response);
   }
 
   @override
@@ -119,7 +121,7 @@ class SupabaseVacanciesRepository implements VacanciesRepository {
 
     final list = response as List<dynamic>;
     return list
-        .map((item) => Vacancy.fromMap(item as Map<String, dynamic>))
+        .map((item) => VacancyModel.fromMap(item as Map<String, dynamic>))
         .toList();
   }
 
@@ -135,7 +137,7 @@ class SupabaseVacanciesRepository implements VacanciesRepository {
 
     final list = response as List<dynamic>;
     return list
-        .map((item) => Vacancy.fromMap(item as Map<String, dynamic>))
+        .map((item) => VacancyModel.fromMap(item as Map<String, dynamic>))
         .toList();
   }
 
@@ -150,7 +152,7 @@ class SupabaseVacanciesRepository implements VacanciesRepository {
         .maybeSingle();
 
     if (response == null) return null;
-    return Vacancy.fromMap(response);
+    return VacancyModel.fromMap(response);
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'fakes/fake_applications_repository.dart';
 import 'fakes/fake_interviews_repository.dart';
+import 'helpers/providers.dart';
 
 void main() {
   const vacante = Vacancy(
@@ -33,7 +34,7 @@ void main() {
     setUp(() {
       fakeAppsRepo = FakeApplicationsRepository();
       fakeRepo = FakeInterviewsRepository(applicationsRepository: fakeAppsRepo);
-      provider = InterviewsProvider(
+      provider = buildInterviewsProvider(
         repository: fakeRepo,
         nowProvider: () => fixedNow,
       );

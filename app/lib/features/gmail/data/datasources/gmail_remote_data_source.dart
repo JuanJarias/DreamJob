@@ -2,17 +2,18 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import '../../domain/entities/verification_email.dart';
+import '../gmail_api_exception.dart';
 import '../../domain/services/otp_extractor.dart';
 
-abstract class GmailRepository {
+abstract class GmailRemoteDataSource {
   /// Verification codes received in the last day, newest first.
   Future<List<VerificationEmail>> fetchRecentVerificationCodes(
     String accessToken,
   );
 }
 
-class HttpGmailRepository implements GmailRepository {
-  HttpGmailRepository({http.Client? client})
+class GmailRemoteDataSourceImpl implements GmailRemoteDataSource {
+  GmailRemoteDataSourceImpl({http.Client? client})
       : _client = client ?? http.Client();
 
   final http.Client _client;

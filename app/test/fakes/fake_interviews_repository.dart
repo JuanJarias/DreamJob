@@ -5,8 +5,8 @@ import 'package:dreamjob/features/interviews/domain/entities/interview.dart';
 import 'package:dreamjob/features/vacancies/domain/entities/vacancy.dart';
 import 'fake_applications_repository.dart';
 
-/// Implementación en memoria de [InterviewsRepository] para pruebas unitarias y de widgets.
-class FakeInterviewsRepository implements InterviewsRepository {
+/// Implementación en memoria de [InterviewsRemoteDataSource] para pruebas unitarias y de widgets.
+class FakeInterviewsRepository implements InterviewsRemoteDataSource {
   FakeInterviewsRepository({
     List<InterviewRecord>? entrevistasIniciales,
     this.applicationsRepository,

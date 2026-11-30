@@ -1,7 +1,7 @@
 import 'package:dreamjob/features/career_agent/data/datasources/career_agent_remote_data_source.dart';
 import 'package:dreamjob/features/career_agent/domain/entities/career_agent.dart';
 
-class FakeCareerAgentRepository implements CareerAgentRepository {
+class FakeCareerAgentRepository implements CareerAgentRemoteDataSource {
   FakeCareerAgentRepository({
     this.baseResume,
     List<FrequentAnswer>? faq,
