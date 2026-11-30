@@ -1,7 +1,7 @@
 // Pure helpers of the career agent: prompts, output schemas and validation.
 // Kept apart from index.ts so they can be unit tested with `deno test`.
 
-export const MODEL = "deepseek-v4-pro";
+export const MODEL = "deepseek-flash";
 export const MAX_QUESTIONS = 15;
 export const MAX_QUESTION_LENGTH = 300;
 

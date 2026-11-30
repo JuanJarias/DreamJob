@@ -19,7 +19,7 @@ Este documento resume cómo quedaron implementadas las historias `HU-POST-01` a 
 - **El agente nunca "envía" formularios por el candidato.** Playwright llena los campos en el portal y devuelve una captura de cómo quedó, pero nunca presiona Enviar. El candidato revisa, envía él mismo y marca el envío, que queda registrado con todas las respuestas.
 - **Playwright corre en un Cloudflare Worker con Browser Run** (`workers/form-filler`), porque las Edge Functions de Supabase no traen navegador. El worker solo atiende a usuarios con sesión de DreamJob (valida el JWT contra Supabase Auth), solo abre páginas públicas y sirve en `/demo` un formulario de una empresa ficticia para las demostraciones, ya que los portales reales piden login y captchas.
 - **El puntaje ATS se calcula en la app, no con IA.** Es determinista: el porcentaje de palabras clave de la vacante (tecnologías requeridas y términos más repetidos de la descripción) que aparecen en la hoja de vida. Así el antes y el después se pueden comparar y probar.
-- **La API key del modelo nunca llega a la app.** La Edge Function `career-agent` llama a DeepSeek (`deepseek-v4-pro`) en modo JSON, valida la forma de la respuesta y usa el JWT del usuario, de modo que lee los datos con las mismas políticas RLS de la app.
+- **La API key del modelo nunca llega a la app.** La Edge Function `career-agent` llama a DeepSeek (`deepseek-flash`, el modelo rápido) en modo JSON, valida la forma de la respuesta y usa el JWT del usuario, de modo que lee los datos con las mismas políticas RLS de la app.
 
 ## Configuración necesaria
 
